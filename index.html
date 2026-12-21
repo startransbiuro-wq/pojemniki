@@ -22,7 +22,8 @@
   if (lnk) { document.documentElement.className += ' lnk'; return; }
   var h = document.head;
   [['preconnect', 'https://fonts.googleapis.com'], ['preconnect', 'https://fonts.gstatic.com', 1],
-   ['stylesheet', 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap']].forEach(function(x){
+   ['stylesheet', 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap'],
+   ['stylesheet', 'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap']].forEach(function(x){
     var l = document.createElement('link'); l.rel = x[0]; l.href = x[1]; if (x[2]) l.crossOrigin = ''; h.appendChild(l);
   });
 })();
@@ -657,10 +658,45 @@ tr.dh-box .tw{margin:0;background:var(--panel)}
 table.dh tr.dh-trip > td{background:#F7FAFD;border-top:2px solid var(--line)}
 table.dh tr.dh-mv > td{padding-top:5px;padding-bottom:5px;font-size:13px}
 
+
+/* ===== Cała aplikacja biurowa: ten sam „szklany” wygląd w jasnych kolorach (bez zmiany rozmiarów i układu) ===== */
+html.gl body{font-family:'Outfit','Manrope',system-ui,sans-serif;font-weight:400}
+html.gl button,html.gl input,html.gl select,html.gl textarea{font-family:'Outfit','Manrope',system-ui,sans-serif}
+html.gl h1{font-weight:300;font-stretch:100%;letter-spacing:-.01em}
+html.gl h2,html.gl h3{font-weight:500;font-stretch:100%}
+html.gl b,html.gl strong,html.gl th{font-weight:600}
+html.gl .side{background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(246,250,252,.62));-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);border-right:1px solid rgba(255,255,255,.85);box-shadow:4px 0 30px rgba(40,80,110,.10)}
+html.gl .nav a{border-radius:13px;font-weight:400;transition:background-color .12s,color .12s}
+html.gl .nav a:hover{background:rgba(255,255,255,.7);color:#0F1A24}
+html.gl .nav a.on{background:linear-gradient(90deg,rgba(31,160,111,.18),rgba(94,160,224,.05));color:#0F6B4B;font-weight:700;box-shadow:inset 3px 0 0 #1FA06F}
+html.gl .side .foot{border-top:1px solid rgba(10,50,80,.10)}
+html.gl .panel{background:linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,255,255,.60));-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 16px 40px rgba(40,80,110,.11),inset 0 1px 0 rgba(255,255,255,.95)}
+html.gl .stats{gap:10px;background:none;border:0;border-radius:0;overflow:visible}
+html.gl .stat{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px}
+html.gl .stat b{font-weight:400}
+html.gl .tw{background:linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 16px 40px rgba(40,80,110,.11),inset 0 1px 0 rgba(255,255,255,.95)}
+html.gl th{background:transparent;color:#44525F;border-bottom-color:rgba(10,50,80,.16)}
+html.gl td{border-bottom-color:rgba(10,50,80,.08)}
+html.gl tfoot td{background:rgba(255,255,255,.55);border-top:1px solid rgba(10,50,80,.16)}
+html.gl .btn:not(.omx .btn){background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);border-radius:13px;color:#2A3846;font-weight:600}
+html.gl .btn:not(.omx .btn):hover{border-color:rgba(10,50,80,.38)}
+html.gl .btn.pri:not(.omx .btn){background:linear-gradient(135deg,#1FA06F,#128056);border:none;color:#fff;box-shadow:0 2px 10px rgba(18,128,86,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+html.gl .btn.ok:not(.omx .btn){background:linear-gradient(135deg,#1FA06F,#128056);border:none;color:#fff}
+html.gl .btn.ghost:not(.omx .btn){background:transparent;border-color:transparent}
+html.gl .btn.on:not(.omx .btn){background:rgba(31,160,111,.14);border-color:#1FA06F;color:#0F6B4B}
+html.gl .btn.bad:not(.omx .btn){color:#C0392B;border-color:#C0392B;background:rgba(255,255,255,.82)}
+html.gl .chip{background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);color:#2A3846;font-weight:600}
+html.gl .chip.on{background:rgba(15,26,36,.10);border-color:rgba(10,50,80,.32);color:#0F1A24;font-weight:700}
+html.gl input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.omx input):not(td input):not(.tb input),html.gl select:not(.omx select):not(td select):not(.tb select),html.gl textarea{background:rgba(255,255,255,.86);border:1px solid rgba(10,50,80,.20);border-radius:13px;color:#0F1A24;outline:none;transition:border-color .15s,box-shadow .15s}
+html.gl input:focus,html.gl select:focus,html.gl textarea:focus{border-color:#178A5E;box-shadow:0 0 0 3px rgba(23,138,94,.14)}
+html.gl input[type=checkbox],html.gl input[type=radio]{accent-color:#178A5E}
+html.gl .pill.p-green{background:#E2F4EA;color:#1B7A45}html.gl .pill.p-red{background:#FCE7E7;color:#C0392B}html.gl .pill.p-amber{background:#FDF0DC;color:#B8720A}html.gl .pill.p-blue{background:#E3EEF8;color:#1D5C9B}html.gl .pill.p-grey{background:#EDF0F3;color:#5B6674;border:0}
+html.gl :focus-visible{outline-color:#178A5E}
+html.gl .top{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 /* ===== Finanse i Faktury wspólne: wygląd „szklany” jak w aplikacji STAR-TRANS, w jasnych kolorach (r272) ===== */
-html.fx-on body{background:radial-gradient(38% 34% at 24% 32%,rgba(56,189,248,.13),transparent 70%),radial-gradient(34% 30% at 78% 72%,rgba(52,211,153,.14),transparent 70%),#EEF4F7;background-attachment:fixed}
-.fx,.fx button,.fx input,.fx select,html.fx-on #modal,html.fx-on #modal button,html.fx-on #modal input,html.fx-on #modal select,html.fx-on #modal textarea{font-family:'Outfit','Manrope','Segoe UI',system-ui,sans-serif}
-.fx{font-weight:300;color:#0F1A24}
+html.gl body{background:radial-gradient(38% 34% at 24% 32%,rgba(56,189,248,.13),transparent 70%),radial-gradient(34% 30% at 78% 72%,rgba(52,211,153,.14),transparent 70%),#EEF4F7;background-attachment:fixed}
+.fx,.fx button,.fx input,.fx select,html.gl #modal,html.gl #modal button,html.gl #modal input,html.gl #modal select,html.gl #modal textarea{font-family:'Outfit','Manrope','Segoe UI',system-ui,sans-serif}
+.fx{font-weight:400;color:#0F1A24}
 .fx h1{font-weight:300;font-size:24px;letter-spacing:-.01em;font-stretch:100%;margin:0 0 14px}
 .fx-card{background:linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,255,255,.60));-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:26px;padding:14px 18px;margin-bottom:10px;box-shadow:0 20px 50px rgba(40,80,110,.13),inset 0 1px 0 rgba(255,255,255,.95)}
 .fx-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
@@ -671,24 +707,24 @@ html.fx-on body{background:radial-gradient(38% 34% at 24% 32%,rgba(56,189,248,.1
 .fx-note{font-size:10px;opacity:.55;margin:8px 0 0}
 .fx .row{gap:6px}
 .fx .small{font-size:12px}.fx .muted{color:#5B6876}
-html.fx-on #modal .mb{background:rgba(20,40,60,.38);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-html.fx-on #modal .md{background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(246,250,252,.92));-webkit-backdrop-filter:blur(34px) saturate(125%);backdrop-filter:blur(34px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:28px;box-shadow:0 30px 80px rgba(6,40,28,.30);font-weight:300;color:#0F1A24}
-html.fx-on #modal .md header{padding:18px 24px;border-bottom:1px solid rgba(10,50,80,.10)}
-html.fx-on #modal .md header h2{font-weight:600;font-size:18px}
-html.fx-on #modal .md .bd{padding:18px 24px}
-html.fx-on #modal .md footer{padding:14px 24px;border-top:1px solid rgba(10,50,80,.10)}
-html.fx-on #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
-.fx .btn,html.fx-on #modal .btn{background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);border-radius:13px;padding:6px 12px;font-size:12px;font-weight:600;color:#2A3846;gap:4px;box-shadow:none}
-.fx .btn:hover,html.fx-on #modal .btn:hover{border-color:rgba(10,50,80,.38);filter:none}
-.fx .btn.pri,html.fx-on #modal .btn.pri{background:linear-gradient(135deg,#1FA06F,#128056);border:none;color:#fff;box-shadow:0 2px 10px rgba(18,128,86,.35),inset 0 1px 0 rgba(255,255,255,.25)}
-.fx .btn.ghost,html.fx-on #modal .btn.ghost{background:transparent;border-color:transparent}
-.fx .btn.bad,html.fx-on #modal .btn.bad{color:#C0392B;border-color:#C0392B}
-.fx .btn.sm,html.fx-on #modal .btn.sm{padding:3px 9px;font-size:11px}
-.fx .chip,html.fx-on #modal .chip{padding:6px 12px;font-size:12px;font-weight:600;border-radius:99px;background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);color:#2A3846}
-.fx .chip.on,html.fx-on #modal .chip.on{background:rgba(15,26,36,.10);border-color:rgba(10,50,80,.32);color:#0F1A24;font-weight:700}
-.fx input:not([type=checkbox]):not([type=radio]):not([type=file]),html.fx-on #modal input:not([type=checkbox]):not([type=radio]):not([type=file]),.fx select,html.fx-on #modal select,.fx textarea,html.fx-on #modal textarea{background:rgba(255,255,255,.86);border:1px solid rgba(10,50,80,.20);border-radius:13px;padding:6px 10px;font-size:12px;font-weight:300;color:#0F1A24;outline:none;transition:border-color .15s,box-shadow .15s}
-.fx input:focus,html.fx-on #modal input:focus,.fx select:focus,html.fx-on #modal select:focus,.fx textarea:focus,html.fx-on #modal textarea:focus{border-color:#178A5E;box-shadow:0 0 0 3px rgba(23,138,94,.14)}
-.fx input[type=checkbox],html.fx-on #modal input[type=checkbox],.fx input[type=radio],html.fx-on #modal input[type=radio]{accent-color:#178A5E}
+html.gl #modal .mb{background:rgba(20,40,60,.38);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+html.gl #modal .md{background:linear-gradient(150deg,rgba(255,255,255,.96),rgba(246,250,252,.92));-webkit-backdrop-filter:blur(34px) saturate(125%);backdrop-filter:blur(34px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:28px;box-shadow:0 30px 80px rgba(6,40,28,.30);font-weight:400;color:#0F1A24}
+html.gl #modal .md header{padding:18px 24px;border-bottom:1px solid rgba(10,50,80,.10)}
+html.gl #modal .md header h2{font-weight:600;font-size:18px}
+html.gl #modal .md .bd{padding:18px 24px}
+html.gl #modal .md footer{padding:14px 24px;border-top:1px solid rgba(10,50,80,.10)}
+html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
+.fx .btn,html.gl #modal .btn{background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);border-radius:13px;padding:6px 12px;font-size:12px;font-weight:600;color:#2A3846;gap:4px;box-shadow:none}
+.fx .btn:hover,html.gl #modal .btn:hover{border-color:rgba(10,50,80,.38);filter:none}
+.fx .btn.pri,html.gl #modal .btn.pri{background:linear-gradient(135deg,#1FA06F,#128056);border:none;color:#fff;box-shadow:0 2px 10px rgba(18,128,86,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.fx .btn.ghost,html.gl #modal .btn.ghost{background:transparent;border-color:transparent}
+.fx .btn.bad,html.gl #modal .btn.bad{color:#C0392B;border-color:#C0392B}
+.fx .btn.sm,html.gl #modal .btn.sm{padding:3px 9px;font-size:11px}
+.fx .chip,html.gl #modal .chip{padding:6px 12px;font-size:12px;font-weight:600;border-radius:99px;background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);color:#2A3846}
+.fx .chip.on,html.gl #modal .chip.on{background:rgba(15,26,36,.10);border-color:rgba(10,50,80,.32);color:#0F1A24;font-weight:700}
+.fx input:not([type=checkbox]):not([type=radio]):not([type=file]),html.gl #modal input:not([type=checkbox]):not([type=radio]):not([type=file]),.fx select,html.gl #modal select,.fx textarea,html.gl #modal textarea{background:rgba(255,255,255,.86);border:1px solid rgba(10,50,80,.20);border-radius:13px;padding:6px 10px;font-size:12px;font-weight:400;color:#0F1A24;outline:none;transition:border-color .15s,box-shadow .15s}
+.fx input:focus,html.gl #modal input:focus,.fx select:focus,html.gl #modal select:focus,.fx textarea:focus,html.gl #modal textarea:focus{border-color:#178A5E;box-shadow:0 0 0 3px rgba(23,138,94,.14)}
+.fx input[type=checkbox],html.gl #modal input[type=checkbox],.fx input[type=radio],html.gl #modal input[type=radio]{accent-color:#178A5E}
 .fx select[data-change=fin-mm],.fx select[data-change=fin-yy]{font-size:17px;font-weight:500;padding:9px 14px;height:46px}
 .fx .stats{display:flex;flex-wrap:wrap;gap:10px;background:none;border:0;border-radius:0;overflow:visible;margin-bottom:10px!important}
 .fx .stat{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px;padding:8px 14px;display:flex;flex-direction:column-reverse;min-width:210px}
@@ -697,12 +733,12 @@ html.fx-on #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 .fx th{background:transparent;font-size:11px;font-weight:600;color:#44525F;padding:8px;border-bottom:1px solid rgba(10,50,80,.16);white-space:nowrap}
 .fx td{padding:8px;font-size:12px;border-bottom:1px solid rgba(10,50,80,.08)}
 .fx tfoot td{background:rgba(255,255,255,.55);border-top:1px solid rgba(10,50,80,.16);border-bottom:0;font-weight:600;padding:12px 8px}.fx tfoot td:first-child{border-radius:14px 0 0 14px}.fx tfoot td:last-child{border-radius:0 14px 14px 0}
-.fx .pill,html.fx-on #modal .pill{font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px}
-.fx .p-green,html.fx-on #modal .p-green{background:#E2F4EA;color:#1B7A45}
-.fx .p-red,html.fx-on #modal .p-red{background:#FCE7E7;color:#C0392B}
-.fx .p-amber,html.fx-on #modal .p-amber{background:#FDF0DC;color:#B8720A}
-.fx .p-blue,html.fx-on #modal .p-blue{background:#E3EEF8;color:#1D5C9B}
-.fx .p-grey,html.fx-on #modal .p-grey{background:#EDF0F3;color:#5B6674;border:0}
+.fx .pill,html.gl #modal .pill{font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px}
+.fx .p-green,html.gl #modal .p-green{background:#E2F4EA;color:#1B7A45}
+.fx .p-red,html.gl #modal .p-red{background:#FCE7E7;color:#C0392B}
+.fx .p-amber,html.gl #modal .p-amber{background:#FDF0DC;color:#B8720A}
+.fx .p-blue,html.gl #modal .p-blue{background:#E3EEF8;color:#1D5C9B}
+.fx .p-grey,html.gl #modal .p-grey{background:#EDF0F3;color:#5B6674;border:0}
 .fx .badge{font-size:10px}.fx .panel{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px}
 </style>
 </head>
@@ -717,7 +753,7 @@ html.fx-on #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-faktury3';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-szklo2';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2168,7 +2204,7 @@ async function render(){
     // brak strony w adresie (lub dawny #/pulpit) → pierwsza zakładka, do której użytkownik ma dostęp
     if (!target && nav.length) { const own = officeDrivers().some(e => Auth.user && e.id === Auth.user.employee_id); location.replace('#/' + (own ? 'moj' : nav[0][0])); return; }
     if (target && (target === 'moj' ? !myDriver() : !can(PAGE_PERM[target]))) target = null;
-    document.documentElement.classList.toggle('fx-on', target === 'finanse' || target === 'wspolne');
+    document.documentElement.classList.toggle('gl', !!target && target !== 'kompletacja');
     const fn = target ? pages[target] : pgNoAccess;
     const pojSec = POJ.some(([k]) => k === target) ? target : POJ_OF[target] || null;
     const active = pojSec ? 'pojemniki' : { kontrahent: 'kontrahenci', trasa: 'trasy', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'zamowienia' }[target] || target;
