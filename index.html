@@ -762,7 +762,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-szklo6';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-szklo7';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -4764,7 +4764,7 @@ async function pgShared(){
     return true; }).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.seller || '').localeCompare(String(b.seller || '')));
   const hint = shHint(live);
   const own = (s, o) => { const on = s.owner === o, col = o === 'transport' ? '#185FA5' : '#B8730A';
-    return `<button class="btn sm" data-testid="sh-own-${o}" data-act="sh-owner" data-id="${s._id}" data-o="${o}" style="padding:3px 9px;font-size:11px;font-weight:${on ? 700 : 500}${on ? ';background:' + col + ';color:#fff;border-color:' + col : ''}">${SH_OWN[o]}</button>`; };
+    return `<button class="btn sm" data-testid="sh-own-${o}" ${on ? 'title="Kliknij ponownie, aby odpiąć (nieprzypisana)"' : ''} data-act="sh-owner" data-id="${s._id}" data-o="${o}" style="padding:3px 9px;font-size:11px;font-weight:${on ? 700 : 500}${on ? ';background:' + col + ';color:#fff;border-color:' + col : ''}">${SH_OWN[o]}</button>`; };
   const body = rows.map(s => { const h = !s.owner ? hint(s) : null;
     return `<tr data-testid="sh-row" data-owner="${s.owner || ''}" ${!s.owner ? 'style="background:rgba(224,160,48,.10)"' : ''}>
       <td style="white-space:nowrap"><button class="btn sm ghost" data-testid="sh-expand" data-act="sh-open" data-id="${s._id}" title="${SH.open.has(s._id) ? 'Zwiń' : 'Pokaż pozycje faktury'}" style="padding:2px 6px">${SH.open.has(s._id) ? '▴' : '▾'}</button> ${esc(s.date || '–')}</td>
@@ -4816,9 +4816,9 @@ async function shImport(input){
     body: `<p>Wczytano <b>${news.length + dups.length}</b> faktur: <b style="color:var(--green)">${news.length} nowych</b>, ${dups.length} już jest na liście${warn.length ? ', pominięto plików: ' + warn.length : ''}.</p><p class="small muted">Nowe faktury trafią jako nieprzypisane — potem Ty lub druga osoba wskażecie właściciela.</p>` });
 }
 const SH_ACTS = {
-  async 'sh-owner'(el){ if (!can('finanse')) return; const s = SH.list.find(x => x._id === el.dataset.id), o = el.dataset.o; if (!s || s.owner === o) return;
-    if (s.owner && s.paid && !(await confirmBox('Zmienić właściciela?', 'Ta faktura jest oznaczona jako zapłacona (' + SH_OWN[s.owner] + '). Na pewno zmienić właściciela na „' + SH_OWN[o] + '”?', 'Zmień'))) return;
-    const p = { owner: o, owner_by: shWho(), owner_at: new Date().toISOString(), ...(s.owner && s.owner !== o ? { paid: false, paid_date: '', paid_by: '' } : {}) };
+  async 'sh-owner'(el){ if (!can('finanse')) return; const s = SH.list.find(x => x._id === el.dataset.id); if (!s) return; const o = s.owner === el.dataset.o ? null : el.dataset.o;
+    if (s.owner && s.paid && !(await confirmBox('Zmienić właściciela?', 'Ta faktura jest oznaczona jako zapłacona (' + SH_OWN[s.owner] + '). Na pewno ' + (o ? 'zmienić właściciela na „' + SH_OWN[o] + '”' : 'odpiąć ją od właściciela (będzie nieprzypisana)') + '?', o ? 'Zmień' : 'Odepnij'))) return;
+    const p = { owner: o, owner_by: o ? shWho() : '', owner_at: o ? new Date().toISOString() : '', ...(s.owner && s.owner !== o ? { paid: false, paid_date: '', paid_by: '' } : {}) };
     Object.assign(s, p); render();
     try { await shUpdate(s._id, () => p); await shEnsureCosts(); await shSync(); } catch(e){ toast('Nie udało się zapisać: ' + e.message, 'warn'); await shLoad(); }
     render(); },
