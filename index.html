@@ -673,7 +673,7 @@ html.gl body{font-family:'Outfit','Manrope',system-ui,sans-serif;font-weight:400
 html.gl button,html.gl input,html.gl select,html.gl textarea{font-family:'Outfit','Manrope',system-ui,sans-serif}
 html.gl h1{font-weight:300;font-stretch:100%;letter-spacing:-.01em}
 html.gl h2,html.gl h3{font-weight:500;font-stretch:100%}
-html.gl b,html.gl strong,html.gl th{font-weight:600}
+html.gl b,html.gl strong,html.gl th:not(.omx th){font-weight:600}
 html.gl .side{background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(246,250,252,.62));-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);border-right:1px solid rgba(255,255,255,.85);box-shadow:4px 0 30px rgba(40,80,110,.10)}
 html.gl .nav a{border-radius:13px;font-weight:400;transition:background-color .12s,color .12s}
 html.gl .nav a:hover{background:rgba(255,255,255,.7);color:#0F1A24}
@@ -683,10 +683,10 @@ html.gl .panel{background:linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,
 html.gl .stats{gap:10px;background:none;border:0;border-radius:0;overflow:visible}
 html.gl .stat{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px}
 html.gl .stat b{font-weight:400}
-html.gl .tw{background:linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 16px 40px rgba(40,80,110,.11),inset 0 1px 0 rgba(255,255,255,.95)}
-html.gl th{background:transparent;color:#44525F;border-bottom-color:rgba(10,50,80,.16)}
-html.gl td{border-bottom-color:rgba(10,50,80,.08)}
-html.gl tfoot td{background:rgba(255,255,255,.55);border-top:1px solid rgba(10,50,80,.16)}
+html.gl .tw:not(.omx){background:linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(28px) saturate(125%);backdrop-filter:blur(28px) saturate(125%);border:1px solid rgba(255,255,255,.9);border-radius:22px;box-shadow:0 16px 40px rgba(40,80,110,.11),inset 0 1px 0 rgba(255,255,255,.95)}
+html.gl th:not(.omx th){background:transparent;color:#44525F;border-bottom-color:rgba(10,50,80,.16)}
+html.gl td:not(.omx td){border-bottom-color:rgba(10,50,80,.08)}
+html.gl tfoot td:not(.omx td){background:rgba(255,255,255,.55);border-top:1px solid rgba(10,50,80,.16)}
 html.gl .btn:not(.omx .btn){background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);border-radius:13px;color:#2A3846;font-weight:600}
 html.gl .btn:not(.omx .btn):hover{border-color:rgba(10,50,80,.38)}
 html.gl .btn.pri:not(.omx .btn){background:linear-gradient(135deg,#1FA06F,#128056);border:none;color:#fff;box-shadow:0 2px 10px rgba(18,128,86,.35),inset 0 1px 0 rgba(255,255,255,.25)}
@@ -762,7 +762,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-szklo3';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-szklo4';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
