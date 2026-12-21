@@ -766,7 +766,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-logo-xmas7';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-22-logo-xmas8';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2195,6 +2195,31 @@ function scheduleRender(){
 }
 // powrót do karty/aplikacji na telefonie (strona przywrócona z pamięci) → od razu pobierz aktualne dane
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db) { renderPending = false; render(); } });
+// Link klienta: samoczynna aktualizacja — wykrywa nową wersję strony i przeładowuje ją (nie w trakcie składania zamówienia),
+// oraz odświeża ekran o 00:01 27.12 (znikają życzenia) i o północy 8.01 (znika kafel świąteczny).
+(function clAutoUpdate(){
+  const isCl = () => /^#\/z\//.test(location.hash);
+  const idle = () => ['home', 'hist', 'xmas', 'done', undefined].includes(S.clv);
+  let busy = false;
+  async function check(){
+    if (busy || !isCl() || !idle() || document.visibilityState !== 'visible') return;
+    busy = true;
+    try {
+      const r = await fetch(location.pathname + '?chk=' + Date.now(), { cache: 'no-store' });
+      const m = (await r.text()).match(/const APP_VERSION = '([^']+)'/);
+      if (m && m[1] !== APP_VERSION && idle()) location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + location.hash);
+    } catch(e) {}
+    busy = false;
+  }
+  setTimeout(check, 4000);
+  setInterval(check, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(check, 800); });
+  [new Date('2026-12-27T00:01:05+01:00'), new Date('2027-01-08T00:00:05+01:00')].forEach(t => {
+    const ms = t.getTime() - Date.now();
+    if (ms > 0 && ms < 2147483000) setTimeout(() => { if (isCl() && idle()) render(); }, ms);
+  });
+})();
+
 window.addEventListener('pageshow', e => { if (e.persisted && db) render(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (renderPending) { renderPending = false; scheduleRender(); } }, 50));
 
