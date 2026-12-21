@@ -669,7 +669,7 @@ table.dh tr.dh-mv > td{padding-top:5px;padding-bottom:5px;font-size:13px}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-faktury';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-faktury2';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -4582,7 +4582,7 @@ const SH_URL = 'https://kykwfzjpkhrmsiovxlae.supabase.co';
 const SH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5a3dmempwa2hybXNpb3Z4bGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTY1NzMsImV4cCI6MjA5NzI3MjU3M30.tlFy0eMAS5g-XHFeugYGKyAPl-qhlotGyX_DXLCRcpc';
 const SH_H = { 'Content-Type': 'application/json', apikey: SH_KEY, Authorization: 'Bearer ' + SH_KEY };
 const SH_OWN = { transport: 'Transport', obrot: 'Obrót pojemników' };
-const SH = { list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), syncing: false, timer: null };
+const SH = { list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null };
 const shWho = () => (Auth.user && Auth.user.display_name) || '';
 const shClean = o => { const c = { ...o }; delete c._id; delete c._at; return c; };
 async function shGet(){
@@ -4640,6 +4640,16 @@ function shHint(live){
   const m = {}; live.forEach(s => { if (!s.owner) return; const k = finDigits(s.seller_nip) || finNormSeller(s.seller); if (!k) return; (m[k] = m[k] || new Set()).add(s.owner); });
   return s => { const k = finDigits(s.seller_nip) || finNormSeller(s.seller), o = k && m[k]; return o && o.size === 1 ? [...o][0] : null; };
 }
+function shDetails(s){
+  const cur = s.currency === 'EUR' ? '€' : 'zł';
+  return `<tr data-testid="sh-details"><td colspan="9" style="background:var(--panel2);padding:8px 14px 12px 34px">
+    ${s.items && s.items.length ? `<table style="width:100%;font-size:12px"><thead><tr>${['Lp.', 'Pozycja', 'Ilość', 'Cena netto', 'Netto', 'VAT', 'Brutto'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>
+      ${s.items.map((it, i) => { const n = parseFloat(it.net) || 0, r = parseFloat(it.vat_rate), vt = it.vat !== '' && it.vat != null ? parseFloat(it.vat) : (isNaN(r) ? 0 : n * r / 100), gr = it.gross !== '' && it.gross != null ? parseFloat(it.gross) : n + vt;
+        return `<tr><td>${esc(it.nr || i + 1)}</td><td>${esc(it.name || '–')}${it.gtu ? ` <span class="pill p-grey">${esc(it.gtu)}</span>` : ''}</td><td>${esc(it.qty || '')} ${esc(it.unit || '')}</td>
+          <td class="num">${it.price_net !== '' && it.price_net != null ? (+it.price_net).toFixed(2) : '–'}</td><td class="num">${n.toFixed(2)}</td><td>${isNaN(r) ? esc(it.vat_rate || '–') : r + '%'}</td><td class="num"><b>${gr.toFixed(2)} ${cur}</b></td></tr>`; }).join('')}</tbody></table>`
+    : '<div class="small muted">Brak pozycji — ta faktura została dodana bez pliku XML (np. z CSV). Wgraj XML (lub ZIP) tej faktury, a pozycje uzupełnią się.</div>'}
+    <div class="small muted" style="margin-top:8px;display:flex;gap:16px;flex-wrap:wrap">${s.ksef_number ? `<span>Nr KSeF: <span style="font-family:monospace;user-select:all">${esc(s.ksef_number)}</span></span>` : ''}${s.seller_nip ? `<span>NIP sprzedawcy: ${esc(s.seller_nip)}</span>` : ''}${s.sale_date ? `<span>Data sprzedaży: ${esc(s.sale_date)}</span>` : ''}${s.due_date ? `<span>Termin płatności: ${esc(s.due_date)}</span>` : ''}</div></td></tr>`;
+}
 async function pgShared(){
   if (FIN.user !== (Auth.user && Auth.user.id)) { FIN.costs = null; FIN.user = Auth.user && Auth.user.id; }
   if (!SH.month) SH.month = finToday().slice(0, 7);
@@ -4661,7 +4671,7 @@ async function pgShared(){
   const own = (s, o) => `<button class="btn sm ${s.owner === o ? 'pri' : ''}" data-testid="sh-own-${o}" data-act="sh-owner" data-id="${s._id}" data-o="${o}" style="padding:3px 9px;font-size:12px">${SH_OWN[o]}</button>`;
   const body = rows.map(s => { const h = !s.owner ? hint(s) : null;
     return `<tr data-testid="sh-row" data-owner="${s.owner || ''}" ${!s.owner ? 'style="background:var(--amber-soft)"' : ''}>
-      <td style="white-space:nowrap">${esc(s.date || '–')}</td>
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-testid="sh-expand" data-act="sh-open" data-id="${s._id}" title="${SH.open.has(s._id) ? 'Zwiń' : 'Pokaż pozycje faktury'}" style="padding:2px 6px">${SH.open.has(s._id) ? '▴' : '▾'}</button> ${esc(s.date || '–')}</td>
       <td>${esc(s.seller || '–')}${s.ksef_number ? ' <span class="pill p-blue" style="font-size:10px">KSeF</span>' : ''}</td>
       <td style="font-family:monospace;font-size:11px">${esc(s.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${shMoney(s.amount_net)}</td>
@@ -4670,7 +4680,7 @@ async function pgShared(){
         ${s.owner && s.owner_by ? `<div class="small muted" style="font-size:10px;margin-top:2px">przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}</div>` : ''}</td>
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
-      <td><button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button></td></tr>`; }).join('');
+      <td><button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button></td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
   return `<div class="head"><div><h1>Faktury wspólne</h1><p class="sub">Ta sama lista widoczna w aplikacji STAR-TRANS (Transport) i tutaj (Obrót pojemników). Przypisanie, status i usuwanie działają u obojga.</p></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
@@ -4723,7 +4733,8 @@ const SH_ACTS = {
     render(); },
   async 'sh-refresh'(){ await shLoad(); await shSync(); SH.msg = ''; render(); },
   'sh-mon'(el){ let [y, m] = SH.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } SH.month = y + '-' + String(m).padStart(2, '0'); SH.msg = ''; render(); },
-  'sh-fo'(el){ SH.fOwner = el.dataset.k; render(); }
+  'sh-fo'(el){ SH.fOwner = el.dataset.k; render(); },
+  'sh-open'(el){ const id = el.dataset.id; SH.open.has(id) ? SH.open.delete(id) : SH.open.add(id); S.keepScroll = true; render(); }
 };
 // ===================== koniec: Faktury wspólne =====================
 const FIN_ACTS = {
