@@ -762,7 +762,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-szklo5';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-szklo6';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -4676,7 +4676,7 @@ const SH_ME = 'obrot';
 const SH_URL = 'https://kykwfzjpkhrmsiovxlae.supabase.co';
 const SH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5a3dmempwa2hybXNpb3Z4bGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTY1NzMsImV4cCI6MjA5NzI3MjU3M30.tlFy0eMAS5g-XHFeugYGKyAPl-qhlotGyX_DXLCRcpc';
 const SH_H = { 'Content-Type': 'application/json', apikey: SH_KEY, Authorization: 'Bearer ' + SH_KEY };
-const SH_OWN = { transport: 'Transport', obrot: 'Obrót pojemników' };
+const SH_OWN = { transport: 'Transport', obrot: 'DRÓB' };
 const SH = { list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null };
 const shWho = () => (Auth.user && Auth.user.display_name) || '';
 const shClean = o => { const c = { ...o }; delete c._id; delete c._at; return c; };
@@ -4777,7 +4777,7 @@ async function pgShared(){
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
       <td><button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button></td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
-  return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i Obrót pojemników. Przypisanie, status i usuwanie działają u obojga.</div></div>
+  return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i DRÓB. Przypisanie, status i usuwanie działają u obojga.</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
       <button class="btn" data-act="sh-refresh" title="Odśwież">⟳</button></div></div>
