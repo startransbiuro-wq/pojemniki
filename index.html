@@ -23,6 +23,7 @@
   var h = document.head;
   [['preconnect', 'https://fonts.googleapis.com'], ['preconnect', 'https://fonts.gstatic.com', 1],
    ['stylesheet', 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap'],
+   ['stylesheet', 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css'],
    ['stylesheet', 'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap']].forEach(function(x){
     var l = document.createElement('link'); l.rel = x[0]; l.href = x[1]; if (x[2]) l.crossOrigin = ''; h.appendChild(l);
   });
@@ -46,22 +47,30 @@ a{color:var(--crate)}
 
 .shell{display:grid;grid-template-columns:var(--sidew) 1fr;min-height:100vh}
 :root{--sidew:196px}
-:root.navmin{--sidew:0px}
+:root.navmin{--sidew:60px}
 .side .brand .logo{max-width:150px;height:auto}
 .navcol{position:absolute;top:84px;right:-13px;z-index:36;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(30,42,54,.12);transition:color .15s,border-color .15s,transform .15s}
 .navcol:hover,.navexp:hover{color:var(--crate)!important;border-color:var(--crate)!important;transform:scale(1.1)}
-.navexp{display:none}
+.navexp{display:none!important}
 @media (min-width:861px){
   .side{position:sticky;z-index:20}
-  :root.navmin .side{display:none}
-  :root.navmin .shell{grid-template-columns:1fr}
-  :root.navmin .navexp{display:flex;position:fixed;top:84px;left:-1px;z-index:35;align-items:center;justify-content:center;width:24px;height:34px;padding:0 0 0 2px;border:1px solid var(--line);border-left:0;background:var(--panel);border-radius:0 17px 17px 0;color:var(--muted);cursor:pointer;box-shadow:1px 1px 5px rgba(30,42,54,.12);transition:color .15s,border-color .15s}
-  :root.navmin .main{padding-left:44px}
+  /* menu zwinięte do wąskiego paska z ikonkami (jak w STAR-TRANS) */
+  :root.navmin .side{padding:22px 8px;align-items:stretch}
+  :root.navmin .side .brand{padding:0 0 16px;justify-content:center}
+  :root.navmin .side .brand .logo{width:38px;height:44px;max-width:none;object-fit:cover;object-position:left center}
+  :root.navmin .nav a{justify-content:center;padding:10px 0;position:relative}
+  :root.navmin .nav a .nl{display:none}
+  :root.navmin .nav a .badge{position:absolute;top:2px;right:2px;min-width:16px;padding:0 4px;font-size:10px;margin:0}
+  :root.navmin .side .foot{padding:12px 0 0;text-align:center}
+  :root.navmin .side .foot .me,:root.navmin .side .foot p,:root.navmin .side .foot [data-act=my-pass],:root.navmin .side .foot [data-act=notif-perm],:root.navmin .side .foot .nl{display:none}
+  :root.navmin .side .foot .row{justify-content:center}
+  :root.navmin .navcol svg{transform:rotate(180deg)}
 }
 .side{background:var(--side);color:var(--side-ink);border-right:1px solid var(--line);padding:22px 10px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
 .brand{display:flex;align-items:center;gap:10px;padding:0 8px 22px;color:var(--ink);font-weight:750;font-stretch:88%;font-size:18px;line-height:1.1}
 .brand svg{flex:none}
-.nav a{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:7px;color:var(--side-ink);text-decoration:none;font-weight:500}
+.nav a{display:flex;justify-content:flex-start;gap:10px;align-items:center;padding:9px 12px;border-radius:7px;color:var(--side-ink);text-decoration:none;font-weight:500}
+.nav a .ti{font-size:18px;flex:none}.nav a .badge{margin-left:auto}
 .nav a:hover{background:var(--panel2);color:var(--ink)}
 .nav a.on{background:var(--crate-soft);color:var(--crate);font-weight:650}
 .mod{display:flex;align-items:center;gap:10px;margin:-4px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
@@ -753,7 +762,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-szklo2';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-szklo3';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2118,6 +2127,7 @@ const prefs = {
    ROUTER I RENDEROWANIE
    ===================================================================== */
 const S = { showPal: prefs.get('showPal') === '1', data: null, ktab: 'odbiorca', kq: '', etab: 'all', seenNotif: null, draft: {} };
+const NAV_ICON = { zamowienia: 'shopping-cart', pojemniki: 'box', paliwo: 'gas-station', kontrahenci: 'users', asortyment: 'packages', trasy: 'route', kadry: 'id-badge-2', finanse: 'wallet', wspolne: 'files', uzytkownicy: 'user-cog', ustawienia: 'settings' };
 const NAV = [
   ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['trasy', 'Trasy'],
   ['kadry', 'Kadry'], ['finanse', 'Finanse'], ['wspolne', 'Faktury wspólne'], ['uzytkownicy', 'Użytkownicy'], ['ustawienia', 'Ustawienia']
@@ -2220,11 +2230,11 @@ async function render(){
       <div class="top"><button data-act="menu" aria-label="Menu">☰</button><img src="${LOGO}" alt="Star Drób" style="height:34px;width:auto;display:block"><span>${pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</span></div>
       <button class="navexp" data-act="nav-max" title="Rozwiń menu" aria-label="Rozwiń menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5 12 8l-4.5 4.5M3 3.5 7.5 8 3 12.5"/></svg></button>
       <aside class="side">
-        <button class="navcol" data-act="nav-min" title="Zwiń menu — więcej miejsca na tabelę" aria-label="Zwiń menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5 4 8l4.5 4.5M13 3.5 8.5 8l4.5 4.5"/></svg></button>
+        <button class="navcol" data-act="nav-min" title="Zwiń / rozwiń menu" aria-label="Zwiń / rozwiń menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5 4 8l4.5 4.5M13 3.5 8.5 8l4.5 4.5"/></svg></button>
         <div class="brand"><img src="${LOGO}" alt="Star Drób" class="logo"></div>
-        <nav class="nav">${nav.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}">${l}${k === 'pojemniki' && pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</a>`).join('')}</nav>
+        <nav class="nav">${nav.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" title="${esc(l)}"><i class="ti ti-${NAV_ICON[k] || 'point'}"></i><span class="nl">${l}</span>${k === 'pojemniki' && pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</a>`).join('')}</nav>
         <div class="foot"><div class="me"><b>${esc(Auth.user.display_name)}</b><span>${esc(roleName(Auth.user.permissions))}</span></div>
-          <div class="row" style="gap:4px"><button class="btn sm" data-act="my-pass">Zmień hasło</button><button class="btn sm" data-act="logout">Wyloguj</button></div>
+          <div class="row" style="gap:4px"><button class="btn sm" data-act="my-pass">Zmień hasło</button><button class="btn sm" data-act="logout" title="Wyloguj"><i class="ti ti-logout"></i><span class="nl"> Wyloguj</span></button></div>
           ${can('magazyn') && 'Notification' in window && Notification.permission === 'default' ? '<button class="btn sm" data-act="notif-perm" style="margin-top:6px">🔔 Włącz powiadomienia</button>' : ''}
           <p style="margin:10px 0 0">${db.kind === 'local' ? 'Dane zapisane w tej przeglądarce' : 'Dane w chmurze (Supabase)'}</p></div>
       </aside>
@@ -6218,7 +6228,7 @@ const A = {
     ordRefresh();
   },
   'ord-print'(){ printForm(); },
-  'nav-min'(){ document.documentElement.classList.add('navmin'); prefs.set('navMin', '1'); fitOmx(); },
+  'nav-min'(){ const on = document.documentElement.classList.toggle('navmin'); prefs.set('navMin', on ? '1' : '0'); fitOmx(); },
   'nav-max'(){ document.documentElement.classList.remove('navmin'); prefs.set('navMin', '0'); fitOmx(); },
   'pk-eq'(el){ const i = el.dataset.i, o = (S.data.orders || []).find(x => x.id === S.pick.oid), it = o && o.items[i]; if (!it) return;
     const v = String(effQty(it)).replace('.', ','); S.pick.vals[i] = v; const inp = $(`[data-pk="${i}"]`); if (inp) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); const all = [...document.querySelectorAll('[data-pk]')]; const nx = all[all.indexOf(inp) + 1]; if (nx) { nx.focus(); nx.select(); } } },
