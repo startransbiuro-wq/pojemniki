@@ -49,8 +49,8 @@ a{color:var(--crate)}
 :root{--sidew:196px}
 :root.navmin{--sidew:60px}
 .side .brand .logo{max-width:150px;height:auto}
-.navcol{position:absolute;top:84px;right:-13px;z-index:36;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(30,42,54,.12);transition:color .15s,border-color .15s,transform .15s}
-.navcol:hover,.navexp:hover{color:var(--crate)!important;border-color:var(--crate)!important;transform:scale(1.1)}
+.navcol{position:absolute;top:40%;right:-11px;z-index:36;width:22px;height:46px;border-radius:11px;border:1px solid rgba(255,255,255,.85);background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#2A3846;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(40,80,110,.25)}
+.navcol:hover{color:#0F6B4B;border-color:#1FA06F}
 .navexp{display:none!important}
 @media (min-width:861px){
   .side{position:sticky;z-index:20}
@@ -762,7 +762,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-szklo4';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-szklo5';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2230,7 +2230,7 @@ async function render(){
       <div class="top"><button data-act="menu" aria-label="Menu">☰</button><img src="${LOGO}" alt="Star Drób" style="height:34px;width:auto;display:block"><span>${pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</span></div>
       <button class="navexp" data-act="nav-max" title="Rozwiń menu" aria-label="Rozwiń menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5 12 8l-4.5 4.5M3 3.5 7.5 8 3 12.5"/></svg></button>
       <aside class="side">
-        <button class="navcol" data-act="nav-min" title="Zwiń / rozwiń menu" aria-label="Zwiń / rozwiń menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5 4 8l4.5 4.5M13 3.5 8.5 8l4.5 4.5"/></svg></button>
+        <button class="navcol" data-act="nav-min" title="Zwiń / rozwiń menu" aria-label="Zwiń / rozwiń menu"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
         <div class="brand"><img src="${LOGO}" alt="Star Drób" class="logo"></div>
         <nav class="nav">${nav.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" title="${esc(l)}"><i class="ti ti-${NAV_ICON[k] || 'point'}"></i><span class="nl">${l}</span>${k === 'pojemniki' && pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</a>`).join('')}</nav>
         <div class="foot"><div class="me"><b>${esc(Auth.user.display_name)}</b><span>${esc(roleName(Auth.user.permissions))}</span></div>
