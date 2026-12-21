@@ -156,6 +156,7 @@ html:has(.cl),body:has(.cl){background:#F2F2F7!important}
 .cl-tiles{display:grid;gap:12px;margin-top:26px}
 .cl-tile{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .cl-tile:active{transform:scale(.985)}
+.cl-xmas-t{text-align:center;white-space:nowrap;font-size:clamp(17px,5.3vw,28px)}
 .cl-xmas{font-size:16px;line-height:1.5}.cl-xmas p{margin:0 0 12px}.cl-xmas p:last-child{margin-bottom:0}.cl-xmas ul{margin:0 0 12px;padding-left:22px}.cl-xmas li{margin:4px 0;font-weight:600}
 .cl-tile .cl-ti{grid-row:1/span 2;width:44px;height:44px;border-radius:12px;background:#F2F2F7;display:flex;align-items:center;justify-content:center;font-size:22px}
 .cl-tile b{font-size:17px;font-weight:600}
@@ -763,7 +764,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-logo-xmas4';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-logo-xmas5';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -3197,7 +3198,7 @@ async function renderClientLink(token){
       <button class="cl-sh-cancel" data-act="cl-show" data-v="${dn.date || ''}">Zobacz zamówienie</button>`;
   } else if (v === 'xmas' && !clHolidayOn(today)) { S.clv = 'home'; return renderClientLink(token);
   } else if (v === 'xmas') {
-    html = `${clHead(st, 'home')}<h1 class="cl-title">Wesołych Świąt od STAR DRÓB! 🎄</h1>
+    html = `${clHead(st, 'home')}<h1 class="cl-title cl-xmas-t">Wesołych Świąt od STAR&nbsp;DRÓB!&nbsp;🎄</h1>
       <div class="cl-card cl-pad cl-xmas">
         <p>W okresie świątecznym i noworocznym pracujemy w następujących dniach:</p>
         <ul>
