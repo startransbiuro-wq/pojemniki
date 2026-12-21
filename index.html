@@ -763,7 +763,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-logo-xmas3';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-logo-xmas4';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -3134,7 +3134,7 @@ async function renderClientLink(token){
       <div class="cl-tiles">
         <button class="cl-tile primary" data-act="cl-go" data-v="day"><span class="cl-ti">🛒</span><b>Złóż zamówienie</b><small>Wybierz dzień i wpisz ilości</small></button>
         <button class="cl-tile" data-act="cl-go" data-v="hist"><span class="cl-ti">🧾</span><b>Historia zamówień</b><small>${st.sales ? 'Wybierz kontrahenta i zobacz jego zamówienia' : upcoming.length ? `${upcoming.length} ${plPL(upcoming.length, 'zamówienie czeka', 'zamówienia czekają', 'zamówień czeka')} na dostawę` : 'Twoje zamówienia'}</small></button>
-        ${clHolidayOn(today) ? `<button class="cl-tile" data-act="cl-go" data-v="xmas"><span class="cl-ti">🎄</span><b>Zobacz, jak pracujemy w okresie świątecznym</b><small>Dni pracy i zasady składania zamówień</small></button>` : ''}
+        ${clHolidayOn(today) ? `<button class="cl-tile" data-act="cl-go" data-v="xmas"><span class="cl-ti">🎄</span><b>Zobacz, jak pracujemy w okresie świątecznym</b></button>` : ''}
         ${CL_SHOW_POJ && !st.sales ? `<button class="cl-tile" data-act="cl-go" data-v="poj"><span class="cl-ti">📦</span><b>Obrót pojemników</b><small>${st.sales ? 'Pojemniki u Twoich kontrahentów' : ct.balance ? `Masz u siebie ${ct.balance} ${plPL(Math.abs(ct.balance), 'pojemnik', 'pojemniki', 'pojemników')}` : 'Dostawy i zwroty pojemników'}</small></button>` : ''}
       </div>`;
   } else if (v === 'day') {
