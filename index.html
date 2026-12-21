@@ -156,6 +156,7 @@ html:has(.cl),body:has(.cl){background:#F2F2F7!important}
 .cl-tiles{display:grid;gap:12px;margin-top:26px}
 .cl-tile{display:grid;grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;border:0;background:#fff;border-radius:16px;padding:16px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .cl-tile:active{transform:scale(.985)}
+.cl-xmas{font-size:16px;line-height:1.5}.cl-xmas p{margin:0 0 12px}.cl-xmas p:last-child{margin-bottom:0}.cl-xmas ul{margin:0 0 12px;padding-left:22px}.cl-xmas li{margin:4px 0;font-weight:600}
 .cl-tile .cl-ti{grid-row:1/span 2;width:44px;height:44px;border-radius:12px;background:#F2F2F7;display:flex;align-items:center;justify-content:center;font-size:22px}
 .cl-tile b{font-size:17px;font-weight:600}
 .cl-tile small{color:var(--ios-grey);font-size:13.5px}
@@ -762,7 +763,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-21-logo-xmas2';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-21-logo-xmas3';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -3113,6 +3114,9 @@ function clHead(st, back){
   return `<div class="cl-nav">${back ? `<button class="cl-back" data-act="cl-go" data-v="${back}">‹ Wróć</button>` : '<span></span>'}</div>
     <div class="cl-top"><img src="${LOGO}" alt="Star Drób" class="cl-logo"><span class="cl-client">${esc(st.sales ? (st.client && S.clv === 'form' ? st.client.name : st.salesman.name) : st.client.name)}</span></div>`;
 }
+// link klienta: tymczasowy kafel „jak pracujemy w okresie świątecznym” — widoczny do 7 stycznia 2027 włącznie
+const CL_HOLIDAY_UNTIL = '2027-01-07';
+const clHolidayOn = today => String(today) <= CL_HOLIDAY_UNTIL;
 // link klienta: kafelek „Obrót pojemników” wyłączony (true = pokaż ponownie)
 const CL_SHOW_POJ = false;
 async function renderClientLink(token){
@@ -3130,6 +3134,7 @@ async function renderClientLink(token){
       <div class="cl-tiles">
         <button class="cl-tile primary" data-act="cl-go" data-v="day"><span class="cl-ti">🛒</span><b>Złóż zamówienie</b><small>Wybierz dzień i wpisz ilości</small></button>
         <button class="cl-tile" data-act="cl-go" data-v="hist"><span class="cl-ti">🧾</span><b>Historia zamówień</b><small>${st.sales ? 'Wybierz kontrahenta i zobacz jego zamówienia' : upcoming.length ? `${upcoming.length} ${plPL(upcoming.length, 'zamówienie czeka', 'zamówienia czekają', 'zamówień czeka')} na dostawę` : 'Twoje zamówienia'}</small></button>
+        ${clHolidayOn(today) ? `<button class="cl-tile" data-act="cl-go" data-v="xmas"><span class="cl-ti">🎄</span><b>Zobacz, jak pracujemy w okresie świątecznym</b><small>Dni pracy i zasady składania zamówień</small></button>` : ''}
         ${CL_SHOW_POJ && !st.sales ? `<button class="cl-tile" data-act="cl-go" data-v="poj"><span class="cl-ti">📦</span><b>Obrót pojemników</b><small>${st.sales ? 'Pojemniki u Twoich kontrahentów' : ct.balance ? `Masz u siebie ${ct.balance} ${plPL(Math.abs(ct.balance), 'pojemnik', 'pojemniki', 'pojemników')}` : 'Dostawy i zwroty pojemników'}</small></button>` : ''}
       </div>`;
   } else if (v === 'day') {
@@ -3190,6 +3195,19 @@ async function renderClientLink(token){
       <div class="cl-hello" style="margin-top:6px">${dn.had ? 'Zamówienie na' : 'Zamówienie na'} ${esc(dn.date ? clDayLong(dn.date, today).replace(/^./, c => c.toLowerCase()) : '')} ${dn.had ? 'zostało zaktualizowane.' : 'zostało przyjęte.'}</div></div>
       <button class="cl-btn" style="width:100%;margin-top:26px" data-act="cl-go" data-v="home">Gotowe</button>
       <button class="cl-sh-cancel" data-act="cl-show" data-v="${dn.date || ''}">Zobacz zamówienie</button>`;
+  } else if (v === 'xmas' && !clHolidayOn(today)) { S.clv = 'home'; return renderClientLink(token);
+  } else if (v === 'xmas') {
+    html = `${clHead(st, 'home')}<h1 class="cl-title">Wesołych Świąt od STAR DRÓB! 🎄</h1>
+      <div class="cl-card cl-pad cl-xmas">
+        <p>W okresie świątecznym i noworocznym pracujemy w następujących dniach:</p>
+        <ul>
+          <li>środa, 23 grudnia</li>
+          <li>wtorek, środa i czwartek, 29, 30 i 31 grudnia</li>
+          <li>poniedziałek i wtorek, 4 i 5 stycznia</li>
+        </ul>
+        <p>Od czwartku, 7 stycznia 2027 wracamy do normalnej pracy.</p>
+        <p>W tym okresie o realizacji zamówień decyduje kolejność ich składania, więc zachęcamy do zamawiania jak najwcześniej.</p>
+      </div>`;
   } else if (v === 'poj' && (st.sales || !CL_SHOW_POJ)) { S.clv = 'home'; return renderClientLink(token);
   } else if (v === 'poj') {
     const ct = st.containers || { balance: 0, moves: [] };
