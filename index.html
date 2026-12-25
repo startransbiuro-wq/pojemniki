@@ -770,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-25b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-26a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -787,7 +787,7 @@ const CONFIG = {
    ===================================================================== */
 const TABLES = ['routes','contractors','employees','trips','movements','notifications','edit_log','balance_confirmations','route_stops','app_users','settlements','stock_counts','fuel_tanks','vehicles','fuel_entries','product_categories','products','orders','day_stock','standing_orders'];
 const EXTRA_TABLES = ['settlements', 'stock_counts', 'fuel_tanks', 'vehicles', 'fuel_entries', 'product_categories', 'products', 'orders', 'day_stock', 'standing_orders'];   // z migracja-opiekun.sql — bez migracji puste
-const MT_TABLES = ['mt_warehouses', 'mt_prices', 'mt_norms', 'mt_docs', 'mt_items'];   // Magazyn towarów (beta) — ładowane tylko na jego stronie
+const MT_TABLES = ['mt_warehouses', 'mt_prices', 'mt_norms', 'mt_docs', 'mt_items', 'mt_settings', 'mt_clients', 'mt_invoices', 'mt_invoice_items', 'mt_payments'];   // Magazyn towarów (beta) — ładowane tylko na jego stronie
 const DATA_TABLES = TABLES.filter(t => t !== 'app_users' && !EXTRA_TABLES.includes(t));   // użytkownicy i rozliczenia ładowane osobno
 const ACTIVE_TRIP = ['oczekuje','do_poprawy','w_trasie','powrot','powrot_poprawa'];
 const ON_ROUTE = ['w_trasie','powrot','powrot_poprawa'];   // kierowca ma przypisane wizyty
@@ -1834,7 +1834,7 @@ const roleName = perms => {
   return (perms || []).length ? 'Własne' : 'Brak dostępu';
 };
 const PAGE_PERM = { pulpit: null, wspolne: 'finanse', dostawy: 'dostawy', kontrahenci: 'kontrahenci_view', kontrahent: 'kontrahenci_view',
-  pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'uzytkownicy', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse', magtow: 'uzytkownicy' };
+  pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'uzytkownicy', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse', magtow: 'uzytkownicy', faktury: 'uzytkownicy' };
 const ACT_PERM = { 'c-new': 'kontrahenci_edit', 'cl-link-new': 'kontrahenci_edit', 'cl-link-off': 'kontrahenci_edit', 'c-edit': 'kontrahenci_edit', 'c-del': 'kontrahenci_edit',
   'sup-entry': 'dostawy', 'sup-hist': 'dostawy', 'dv-del': 'dostawy', 'trip-backfill': 'uzytkownicy', 'stock-del': 'uzytkownicy', 'prod-del': 'uzytkownicy', 'prod-new': 'asortyment', 'prod-bulk': 'asortyment', 'cat-manage': 'asortyment', 'fuel-del': 'uzytkownicy', 'tank-edit': 'uzytkownicy', 'tank-count': 'uzytkownicy', 'tr-dismiss': 'uzytkownicy', 'tr-remove': 'uzytkownicy', 'trip-visit': 'uzytkownicy', 'mv-del': 'uzytkownicy', 'trip-del': 'uzytkownicy', 'conf-new': 'kontrahenci_edit', 'conf-del': 'kontrahenci_edit', 'verify-ok': 'magazyn', 'verify-bad': 'magazyn', 'return-ok': 'magazyn', 'return-bad': 'magazyn',
   'r-new': 'trasy', 'r-edit': 'trasy', 'r-del': 'trasy', 'r-move': 'trasy', 'r-unassign': 'trasy', 'r-assign': 'trasy',
@@ -2138,7 +2138,7 @@ const prefs = {
 const S = { showPal: prefs.get('showPal') === '1', data: null, ktab: 'odbiorca', kq: '', etab: 'all', seenNotif: null, draft: {} };
 const NAV_ICON = { zamowienia: 'shopping-cart', pojemniki: 'box', paliwo: 'gas-station', kontrahenci: 'users', asortyment: 'packages', trasy: 'route', kadry: 'id-badge-2', finanse: 'wallet', wspolne: 'files', uzytkownicy: 'user-cog', ustawienia: 'settings' };
 const NAV = [
-  ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['magtow', 'Magazyn towarów'], ['trasy', 'Trasy'],
+  ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['magtow', 'Magazyn towarów'], ['faktury', 'Faktury i płatności'], ['trasy', 'Trasy'],
   ['kadry', 'Kadry'], ['finanse', 'Finanse'], ['wspolne', 'Faktury wspólne'], ['uzytkownicy', 'Użytkownicy'], ['ustawienia', 'Ustawienia']
 ];
 // Zakładka „Pojemniki” — kafelki i pasek przełączania między jej sekcjami
@@ -2242,7 +2242,7 @@ async function render(){
     if (can('magazyn')) checkNotifications();
     const pending = S.data.trips.filter(t => (t.status === 'oczekuje' || t.status === 'powrot') && !(Auth.user.employee_id && t.driver_id === Auth.user.employee_id && !hasPos(S.data.employees.find(e => e.id === Auth.user.employee_id), 'magazynier'))).length;
     const pages = { pojemniki: () => pgPojemniki(pending), zamowienia: pgOrders, zamowienie: pgOrder, stale: pgStanding, stalezam: pgStandingEdit, kompletacja: pgPicking, moj: pgMyTrip, dostawy: pgDeliveries, kontrahenci: pgContractors, kontrahent: pgContractor,
-      trasy: pgRoutes, trasa: pgRoute, kadry: pgStaff, kursy: pgTrips, salda: pgDriverBalances, kierowca: pgDriverLedger, przelewy: pgTransfers, stan: pgStock, paliwo: pgFuel, asortyment: pgProducts, magtow: pgMagazynTow, ustawienia: pgSettings, uzytkownicy: pgUsers, finanse: pgFinance, wspolne: pgShared };
+      trasy: pgRoutes, trasa: pgRoute, kadry: pgStaff, kursy: pgTrips, salda: pgDriverBalances, kierowca: pgDriverLedger, przelewy: pgTransfers, stan: pgStock, paliwo: pgFuel, asortyment: pgProducts, magtow: pgMagazynTow, faktury: pgFaktury, ustawienia: pgSettings, uzytkownicy: pgUsers, finanse: pgFinance, wspolne: pgShared };
     const nav = NAV.filter(([k]) => k === 'pojemniki' ? POJ.some(([q]) => pojAllowed(q)) : can(PAGE_PERM[k]));
     let target = pages[page] ? page : null;   // #/pulpit, #/magazyn → pierwsza dostępna zakładka
     // brak strony w adresie (lub dawny #/pulpit) → pierwsza zakładka, do której użytkownik ma dostęp
@@ -6522,9 +6522,9 @@ Object.assign(A, FIN_ACTS, SH_ACTS);
    Dokumenty: PZ (zakup), PW, RW, MM (przesunięcie), ROZ (rozbiór). Stany liczone z zatwierdzonych dokumentów,
    wycena: średnia ważona na magazynie; rozbiór — koszt surowca rozdzielany według wartości elementów w cenach ewidencyjnych.
    ===================================================================== */
-const MT_KINDS = { PZ: 'Przyjęcie z zakupu', PW: 'Przyjęcie wewnętrzne', RW: 'Rozchód wewnętrzny', MM: 'Przesunięcie MM', ROZ: 'Rozbiór' };
+const MT_KINDS = { PZ: 'Przyjęcie z zakupu', PW: 'Przyjęcie wewnętrzne', RW: 'Rozchód wewnętrzny', MM: 'Przesunięcie MM', ROZ: 'Rozbiór', WZ: 'Wydanie zewnętrzne (do faktury)' };
 const MT_KHINT = { PZ: 'towar z faktury zakupu', PW: 'np. bilans otwarcia, nadwyżka', RW: 'np. strata, zużycie własne', MM: 'między magazynami', ROZ: 'tuszka → elementy' };
-const MT_TONE = { PZ: 'p-green', PW: 'p-green', RW: 'p-red', MM: 'p-blue', ROZ: 'p-amber' };
+const MT_TONE = { PZ: 'p-green', PW: 'p-green', RW: 'p-red', MM: 'p-blue', ROZ: 'p-amber', WZ: 'p-red' };
 const MT_VAT = ['5', '8', '23', '0', 'zw'];
 const MT = { d: null, user: null, tab: prefs.get('mtTab') || 'stany', wh: '', q: '', zero: false, kind: '', month: '', dq: '', ed: null, card: null };
 const mtOk = () => can('uzytkownicy');
@@ -6659,7 +6659,7 @@ function mtCard(){
   ${rows ? `<div class="tw"><table><thead><tr><th>Data</th><th>Dokument</th><th>Magazyn</th><th>Kontrahent / opis</th><th class="num">Przychód</th><th class="num">Rozchód</th><th class="num">Stan po</th><th class="num">Koszt / ${p.unit}</th></tr></thead><tbody>${rows}</tbody></table></div>`
     : '<div class="panel empty">Brak ruchów tego produktu.</div>'}`;
 }
-const mtDocWho = d => d.kind === 'PZ' ? [d.supplier_name || (S.data.contractors.find(c => c.id === d.contractor_id) || {}).name, d.supplier_doc].filter(Boolean).join(' · ')
+const mtDocWho = d => d.kind === 'PZ' || d.kind === 'WZ' ? [d.supplier_name || (S.data.contractors.find(c => c.id === d.contractor_id) || {}).name, d.supplier_doc].filter(Boolean).join(' · ')
   : d.kind === 'MM' ? `${mtWName(d.warehouse_id)} → ${mtWName(d.warehouse_to_id)}` : d.kind === 'ROZ' ? ((MT.d.norms.find(n => n.id === d.norm_id) || {}).name || 'Rozbiór') : (d.note || '');
 
 // ---- lista dokumentów ----
@@ -6931,10 +6931,11 @@ function mtNormForm(n){
 function mtPrices(){
   const cats = (S.data.product_categories || []).slice().sort((a, b) => (a.position || 0) - (b.position || 0));
   const ps = (S.data.products || []).filter(p => p.active !== false);
-  const grp = (label, list) => list.length ? `<tr><td colspan="3" style="background:var(--bg);font-weight:700">${esc(label)}</td></tr>${list.sort((a, b) => (a.position || 0) - (b.position || 0)).map(p => { const v = mtPrice(p.id);
-    return `<tr><td>${esc(p.name)}</td><td class="small muted">${p.unit}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap;justify-content:flex-end"><input data-change="mt-price" data-id="${p.id}" inputmode="decimal" value="${v != null ? String(v).replace('.', ',') : ''}" style="width:110px;text-align:right" placeholder="zł"><span class="small muted">zł/${p.unit}</span></div></td></tr>`; }).join('')}` : '';
+  const grp = (label, list) => list.length ? `<tr><td colspan="4" style="background:var(--bg);font-weight:700">${esc(label)}</td></tr>${list.sort((a, b) => (a.position || 0) - (b.position || 0)).map(p => { const v = mtPrice(p.id);
+    return `<tr><td>${esc(p.name)}</td><td class="small muted">${p.unit}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap;justify-content:flex-end"><input data-change="mt-price" data-id="${p.id}" inputmode="decimal" value="${v != null ? String(v).replace('.', ',') : ''}" style="width:110px;text-align:right" placeholder="zł"><span class="small muted">zł/${p.unit}</span></div></td>
+    <td><select data-change="mt-vat" data-id="${p.id}" style="width:auto">${['5', '8', '23', '0', 'zw'].map(x => `<option value="${x}" ${(((MT.d.prices.find(r => r.product_id === p.id) || {}).vat_rate) || '5') === x ? 'selected' : ''}>${x === 'zw' ? 'zw' : x + '%'}</option>`).join('')}</select></td></tr>`; }).join('')}` : '';
   return `<p class="small muted" style="max-width:700px;margin:0 0 10px">Ceny sprzedaży netto używane do <b>wyceny rozbioru</b>: koszt całego kurczaka rozdziela się na elementy proporcjonalnie do ich wartości (waga × cena). Droższy filet przejmuje większą część kosztu niż korpus. Zmiana ceny nie zmienia już zatwierdzonych rozbiorów.</p>
-  <div class="tw" style="max-width:640px"><table><thead><tr><th>Produkt</th><th>J.m.</th><th class="num">Cena ewidencyjna netto</th></tr></thead><tbody>
+  <div class="tw" style="max-width:640px"><table><thead><tr><th>Produkt</th><th>J.m.</th><th class="num">Cena ewidencyjna netto</th><th>VAT sprzedaży</th></tr></thead><tbody>
     ${cats.map(c => grp(c.name, ps.filter(p => p.category_id === c.id))).join('')}${grp('Bez kategorii', ps.filter(p => !cats.some(c => c.id === p.category_id)))}</tbody></table></div>`;
 }
 
@@ -7020,6 +7021,11 @@ document.addEventListener('change', async e => {
   if (k === 'mt-wh') { MT.wh = t.value; render(); return; }
   if (k === 'mt-zero') { MT.zero = t.checked; render(); return; }
   if (k === 'mt-month') { MT.month = t.value; render(); return; }
+  if (k === 'mt-vat') {
+    const pid = t.dataset.id, ex = MT.d.prices.find(x => x.product_id === pid);
+    try { ex ? await db.update('mt_prices', ex.id, { vat_rate: t.value, updated_at: new Date().toISOString() }) : await db.insert('mt_prices', { product_id: pid, sale_price: null, vat_rate: t.value }); await mtLoad(true); } catch(err){ toast(err.message, 'warn'); }
+    return;
+  }
   if (k === 'mt-price') {
     const pid = t.dataset.id, raw = t.value.trim(), v = raw === '' ? null : mtR(mtN(raw), 4);
     if (raw !== '' && !(v >= 0)) { toast('Niepoprawna cena.', 'warn'); return; }
@@ -7039,6 +7045,553 @@ document.addEventListener('change', async e => {
   if (t.dataset.mlc) { const [key, f] = t.dataset.mlc.split(':'), l = E.lines.find(x => x.key === key); if (!l) return; l[f] = t.value;
     if (f === 'product_id' && E.lines[E.lines.length - 1] === l && t.value) E.lines.push(mtLine({ vat_rate: l.vat_rate }));
     if (f === 'product_id' && E.doc.kind === 'PW' && t.value && !l.price_net) { const c = mtLastCost(t.value); if (c) l.price_net = String(mtR(c, 4)).replace('.', ','); }
+    S.keepScroll = true; render(); }
+});
+/* =====================================================================
+   FAKTURY I PŁATNOŚCI (beta) — tylko administrator (uprawnienie „Użytkownicy”)
+   Faktury sprzedaży: ręcznie albo jednym przyciskiem z zamówień skompletowanych przez magazyn.
+   Wystawienie faktury tworzy WZ i zdejmuje towar ze stanu (Magazyn towarów). Wpłaty, rozrachunki, import wyciągu.
+   ===================================================================== */
+const FV_VAT = ['5', '8', '23', '0', 'zw', 'np'];
+const FV_PAY = ['przelew', 'gotówka', 'karta'];
+const FV = { d: null, tab: prefs.get('fvTab') || 'faktury', q: '', month: '', st: '', from: '', to: '', ed: null, open: {}, busy: false };
+const fvR2 = v => Math.round((+v || 0) * 100 + 1e-9) / 100;
+const fvRate = r => /^\d+$/.test(String(r)) ? +r / 100 : 0;
+const fvVatTxt = r => /^\d+$/.test(String(r)) ? r + '%' : r;
+async function fvLoad(force){
+  if (FV.user !== (Auth.user && Auth.user.id)) { FV.d = null; FV.ed = null; FV.user = Auth.user && Auth.user.id; }
+  await mtLoad(force);
+  if (FV.d && !force) return FV.d;
+  const [settings, clients, invoices, items, payments] = await Promise.all(['mt_settings', 'mt_clients', 'mt_invoices', 'mt_invoice_items', 'mt_payments'].map(t => db.list(t)));
+  FV.d = { settings, clients, invoices, items, payments };
+  return FV.d;
+}
+const fvSet = () => { const r = FV.d.settings.find(x => x.id === 'firma'); return { days: 14, stock: true, ...(r ? r.data : {}) }; };
+const fvClient = cid => FV.d.clients.find(x => x.contractor_id === cid) || {};
+const fvVatOf = pid => { const r = MT.d.prices.find(x => x.product_id === pid); return (r && r.vat_rate) || '5'; };
+const fvPaid = id => FV.d.payments.filter(p => p.invoice_id === id).reduce((s, p) => s + (+p.amount || 0), 0);
+const fvLeft = f => fvR2((+f.gross || 0) - fvPaid(f.id));
+const fvContr = id => (S.data.contractors || []).find(c => c.id === id);
+const fvToday = () => ymd(new Date());
+const fvDaysLate = f => f.due_date ? Math.floor((ymdDate(fvToday()) - ymdDate(f.due_date)) / 864e5) : 0;
+function fvPayState(f){
+  if (f.status === 'roboczy') return ['roboczy', 'p-amber'];
+  if (f.status === 'anulowana') return ['anulowana', 'p-grey'];
+  const left = fvLeft(f), paid = fvPaid(f.id);
+  if (left <= 0.005) return ['zapłacona', 'p-green'];
+  if (fvDaysLate(f) > 0) return [`po terminie ${fvDaysLate(f)} dn.`, 'p-red'];
+  return [paid > 0.005 ? 'częściowo' : 'nieopłacona', paid > 0.005 ? 'p-amber' : 'p-blue'];
+}
+// sumy jak w bazie: netto pozycji zaokrąglane, VAT liczony od sumy netto w każdej stawce
+function fvTotals(lines){
+  const by = {};
+  for (const l of lines) { const q = mtN(l.qty), pr = mtN(l.price_net); if (!(q > 0) || !(l.name || l.product_id)) continue;
+    const r = l.vat_rate || '5', n = fvR2(q * pr); (by[r] = by[r] || { rate: r, net: 0 }).net += n; }
+  const rates = Object.values(by).map(x => ({ ...x, net: fvR2(x.net), vat: fvR2(x.net * fvRate(x.rate)) })).map(x => ({ ...x, gross: fvR2(x.net + x.vat) }));
+  const net = fvR2(rates.reduce((s, x) => s + x.net, 0)), vat = fvR2(rates.reduce((s, x) => s + x.vat, 0));
+  return { rates, net, vat, gross: fvR2(net + vat) };
+}
+// cena netto pozycji: cena handlowca z zamówienia, inaczej cena ewidencyjna (przeliczona na jednostkę zamówienia)
+function fvPriceFor(p, unit, o, it){
+  if (o && o.source === 'handlowiec' && it && it.price != null && it.price !== '' && !isNaN(it.price)) return +it.price;
+  if (!p) return null;
+  const base = mtPrice(p.id); if (base == null) return null;
+  const du = defUnit(p); if ((unit || du) === du) return base;
+  if (!p.kg_per_piece) return null;
+  return fvR2(du === 'kg' ? base * p.kg_per_piece : base / p.kg_per_piece);
+}
+const fvBuyerOf = c => c ? { name: c.name, nip: c.nip || '', street: c.street || '', postal_code: c.postal_code || '', city: c.city || '' } : { name: '', nip: '', street: '', postal_code: '', city: '' };
+const fvAddr = b => [b.street, [b.postal_code, b.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+const fvInvoicedOrders = () => new Set(FV.d.invoices.filter(f => f.order_id && f.status !== 'anulowana').map(f => f.order_id));
+// faktura z zamówienia skompletowanego przez magazyn (ilości „wydano”)
+function fvFromOrder(o){
+  const c = fvContr(o.contractor_id), set = fvSet(), cl = fvClient(o.contractor_id);
+  const days = cl.payment_days != null ? cl.payment_days : +set.days || 0, issue = fvToday();
+  const lines = [], miss = [], skip = [];
+  for (const it of o.items || []) {
+    const p = prodById(it.product_id), u = it.unit || defUnit(p);
+    if (it.picked == null || it.picked === '') { if (effQty(it) > 0) skip.push(p ? p.name : '?'); continue; }
+    if (!(+it.picked > 0)) continue;
+    const price = fvPriceFor(p, u, o, it); if (price == null) miss.push(p ? p.name : '?');
+    lines.push(mtLine({ product_id: it.product_id, name: p ? p.name : '(usunięty produkt)', unit: u, qty: String(+it.picked).replace('.', ','), price_net: price != null ? String(price).replace('.', ',') : '', vat_rate: fvVatOf(it.product_id) }));
+  }
+  return { inv: { issue_date: issue, sale_date: o.delivery_date || issue, due_date: addDays(issue, days), payment_method: cl.payment_method || 'przelew', contractor_id: o.contractor_id,
+      buyer: fvBuyerOf(c), order_id: o.id, warehouse_id: set.stock !== false ? (set.warehouse_id && MT.d.wh.some(w => w.id === set.warehouse_id) ? set.warehouse_id : (mtWhs()[0] || {}).id || null) : null, note: '', status: 'roboczy', days }, lines, miss, skip };
+}
+function fvCandidates(){
+  const done = fvInvoicedOrders(), from = FV.from || addDays(fvToday(), -14), to = FV.to || addDays(fvToday(), 1);
+  return (S.data.orders || []).filter(o => o.picked_at && !done.has(o.id) && (o.delivery_date || '') >= from && (o.delivery_date || '') <= to && fvContr(o.contractor_id))
+    .sort((a, b) => (a.delivery_date || '').localeCompare(b.delivery_date || '') || (fvContr(a.contractor_id).name || '').localeCompare(fvContr(b.contractor_id).name || '', 'pl'));
+}
+
+async function pgFaktury(){
+  if (!mtOk()) return pgNoAccess();
+  try { await fvLoad(); }
+  catch(e){ return `<div class="head"><div><h1>Faktury i płatności</h1></div></div><div class="panel"><p><b>Nie udało się wczytać danych.</b> ${esc(e.message)}</p><p class="small muted">Uruchom w Supabase → SQL Editor najpierw <b>migracja-magazyn.sql</b>, potem <b>migracja-faktury.sql</b>.</p></div>`; }
+  if (FV.ed) return `<div class="mtp">${fvEditor()}</div>`;
+  const set = fvSet(), cand = fvCandidates().length, drafts = FV.d.invoices.filter(f => f.status === 'roboczy').length;
+  const late = FV.d.invoices.filter(f => f.status === 'wystawiona' && fvLeft(f) > 0.005 && fvDaysLate(f) > 0).length;
+  const tabs = [['faktury', 'Faktury', drafts], ['dozaf', 'Do zafakturowania', cand], ['rozr', 'Rozrachunki', late], ['wplaty', 'Wpłaty', 0], ['ust', 'Dane firmy', 0]];
+  const body = { faktury: fvList, dozaf: fvToInvoice, rozr: fvReceivables, wplaty: fvPayments, ust: fvSettings }[FV.tab] || fvList;
+  return `<div class="mtp"><div class="head"><div><h1>Faktury i płatności <span class="pill p-amber" style="vertical-align:middle;font-size:11px">wersja robocza · widzi tylko administrator</span></h1>
+      <p class="sub">Faktury sprzedaży, wpłaty i należności</p></div>
+    <div class="row" style="gap:6px"><button class="btn pri" data-act="fv-new">+ Nowa faktura</button></div></div>
+  ${!set.name || !set.nip ? `<div class="obanner warn" style="display:block;margin-bottom:12px">Uzupełnij <b>dane firmy</b> (nazwa, NIP, adres, konto) — bez nich nie da się wystawić faktury. <button class="btn sm" data-act="fv-tab" data-k="ust">Uzupełnij</button></div>` : ''}
+  <div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l, n]) => `<button class="chip ${FV.tab === k ? 'on' : ''}" data-act="fv-tab" data-k="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}
+    <button class="btn sm ghost" data-act="fv-reload" style="margin-left:auto">↻ Odśwież</button></div>
+  ${body()}</div>`;
+}
+
+// ---- lista faktur ----
+function fvList(){
+  const q = FV.q.trim().toLowerCase();
+  const list = FV.d.invoices.filter(f => (!FV.month || (f.issue_date || '').startsWith(FV.month)) && (!q || [f.number, f.buyer && f.buyer.name, f.buyer && f.buyer.nip].some(x => (x || '').toLowerCase().includes(q)))
+      && (!FV.st || (FV.st === 'open' ? f.status === 'wystawiona' && fvLeft(f) > 0.005 : FV.st === 'late' ? f.status === 'wystawiona' && fvLeft(f) > 0.005 && fvDaysLate(f) > 0 : f.status === FV.st)))
+    .sort((a, b) => (a.status === 'roboczy' ? 0 : 1) - (b.status === 'roboczy' ? 0 : 1) || (b.issue_date || '').localeCompare(a.issue_date || '') || (b.seq || 0) - (a.seq || 0));
+  const sum = list.filter(f => f.status === 'wystawiona').reduce((s, f) => ({ n: s.n + +f.net, g: s.g + +f.gross, l: s.l + Math.max(0, fvLeft(f)) }), { n: 0, g: 0, l: 0 });
+  return `<div class="row" style="gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+    ${[['', 'Wszystkie'], ['open', 'Nieopłacone'], ['late', 'Po terminie'], ['roboczy', 'Szkice'], ['anulowana', 'Anulowane']].map(([k, l]) => `<button class="chip ${FV.st === k ? 'on' : ''}" data-act="fv-st" data-k="${k}">${l}</button>`).join('')}
+    <input type="month" data-change="fv-month" value="${esc(FV.month)}" style="width:auto">${FV.month ? '<button class="btn sm ghost" data-act="fv-month-x">✕</button>' : ''}
+    <input data-input="fv-q" value="${esc(FV.q)}" placeholder="Szukaj: numer, nabywca, NIP…" style="flex:1;min-width:180px"></div>
+  ${list.length ? `<div class="tw"><table><thead><tr><th>Numer</th><th>Data</th><th>Nabywca</th><th class="num">Netto</th><th class="num">Brutto</th><th class="num">Do zapłaty</th><th>Termin</th><th>Status</th></tr></thead><tbody>
+    ${list.map(f => { const [st, tone] = fvPayState(f), left = fvLeft(f);
+      return `<tr data-act="fv-open" data-id="${f.id}" style="cursor:pointer;${f.status === 'anulowana' ? 'opacity:.55' : ''}"><td style="white-space:nowrap"><b>${esc(f.number || '(szkic)')}</b>${f.order_id ? ' <span class="small muted" title="Z zamówienia">📦</span>' : ''}</td>
+        <td style="white-space:nowrap">${esc(f.issue_date || '')}</td><td>${esc((f.buyer && f.buyer.name) || '')}${f.note && f.status === 'roboczy' ? `<br><span class="small" style="color:var(--amber)">${esc(f.note)}</span>` : ''}</td>
+        <td class="num">${fMoney(f.status === 'roboczy' ? fvTotals(fvLinesOf(f.id)).net : f.net)}</td><td class="num">${fMoney(f.status === 'roboczy' ? fvTotals(fvLinesOf(f.id)).gross : f.gross)}</td>
+        <td class="num">${f.status === 'wystawiona' ? (left > 0.005 ? `<b>${fMoney(left)}</b>` : '<span class="muted">0,00 zł</span>') : ''}</td>
+        <td style="white-space:nowrap">${esc(f.due_date || '')}</td><td><span class="pill ${tone}">${st}</span></td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="3"><b>Razem wystawione</b> <span class="small muted">(${list.filter(f => f.status === 'wystawiona').length})</span></td><td class="num"><b>${fMoney(sum.n)}</b></td><td class="num"><b>${fMoney(sum.g)}</b></td><td class="num"><b>${fMoney(sum.l)}</b></td><td colspan="2"></td></tr></tfoot></table></div>`
+    : `<div class="panel empty" style="text-align:center">${FV.d.invoices.length ? 'Brak faktur spełniających filtr.' : 'Nie ma jeszcze faktur. Wystaw pierwszą przyciskiem <b>+ Nowa faktura</b> albo z zakładki <b>Do zafakturowania</b>.'}</div>`}`;
+}
+const fvLinesOf = id => FV.d.items.filter(i => i.invoice_id === id).sort((a, b) => a.line - b.line).map(i => ({ ...i, qty: String(i.qty), price_net: String(i.price_net) }));
+
+// ---- do zafakturowania (zamówienia skompletowane przez magazyn) ----
+function fvToInvoice(){
+  const list = fvCandidates(), from = FV.from || addDays(fvToday(), -14), to = FV.to || addDays(fvToday(), 1);
+  const notDone = (S.data.orders || []).filter(o => !o.picked_at && (o.delivery_date || '') >= from && (o.delivery_date || '') <= to && (o.items || []).some(it => effQty(it) > 0)).length;
+  const rows = list.map(o => { const r = fvFromOrder(o), t = fvTotals(r.lines), c = fvContr(o.contractor_id);
+    return `<tr><td style="white-space:nowrap">${esc(dayLabel(o.delivery_date))}</td><td><b>${esc(c.name)}</b><br><span class="small muted">${esc(fvAddr(fvBuyerOf(c)) || '')}${c.nip ? ' · NIP ' + esc(c.nip) : ''}</span></td>
+      <td class="small">${r.lines.length} ${plPL(r.lines.length, 'pozycja', 'pozycje', 'pozycji')}${o.picked_by_name ? `<br><span class="muted">złożył: ${esc(o.picked_by_name)}</span>` : ''}</td>
+      <td class="num">${fMoney(t.net)}</td><td class="num"><b>${fMoney(t.gross)}</b></td>
+      <td class="small">${r.miss.length ? `<span style="color:var(--red)">brak ceny: ${esc(r.miss.join(', '))}</span>` : !r.lines.length ? '<span style="color:var(--red)">nic nie wydano</span>' : !c.nip ? '<span style="color:var(--amber)">brak NIP (faktura dla osoby?)</span>' : '<span style="color:var(--green)">✓ gotowe</span>'}${r.skip.length ? `<br><span class="muted">bez ilości: ${esc(r.skip.join(', '))}</span>` : ''}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-act="fv-from-order" data-id="${o.id}">Podgląd</button></td></tr>`; }).join('');
+  return `<div class="row" style="gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+      <span class="small muted">Zamówienia z dostawą od</span><input type="date" data-change="fv-from" value="${esc(from)}" style="width:auto"><span class="small muted">do</span><input type="date" data-change="fv-to" value="${esc(to)}" style="width:auto">
+      ${list.length ? `<button class="btn pri" data-act="fv-auto" style="margin-left:auto" ${FV.busy ? 'disabled' : ''}>⚡ Wystaw wszystkie faktury (${list.length})</button>` : ''}</div>
+    <p class="small muted" style="margin:0 0 10px;max-width:760px">Tu są zamówienia, które magazyn oznaczył jako <b>skompletowane</b> w „Składaniu zamówień”. Faktura bierze ilości, które magazynier faktycznie wydał (zważył). Ceny: z zamówienia handlowca, a jeśli ich nie ma — <b>ceny ewidencyjne</b> z Magazynu towarów. Zamówienia z brakującą ceną zapiszą się jako szkic do uzupełnienia.${notDone ? ` <b>${notDone}</b> ${plPL(notDone, 'zamówienie czeka', 'zamówienia czekają', 'zamówień czeka')} jeszcze na skompletowanie.` : ''}</p>
+    ${rows ? `<div class="tw"><table><thead><tr><th>Dostawa</th><th>Nabywca</th><th>Pozycje</th><th class="num">Netto</th><th class="num">Brutto</th><th>Uwagi</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<div class="panel empty" style="text-align:center">Brak skompletowanych zamówień bez faktury w tym okresie.</div>'}`;
+}
+
+// ---- edytor / podgląd faktury ----
+function fvNew(){
+  const set = fvSet(), issue = fvToday();
+  FV.ed = { inv: { issue_date: issue, sale_date: issue, due_date: addDays(issue, +set.days || 0), payment_method: 'przelew', contractor_id: '', buyer: fvBuyerOf(null), order_id: null,
+      warehouse_id: set.stock !== false ? (set.warehouse_id || (mtWhs()[0] || {}).id || null) : null, note: '', status: 'roboczy', days: +set.days || 0 }, lines: [mtLine({ name: '', unit: 'kg', vat_rate: '5' }), mtLine({ name: '', unit: 'kg', vat_rate: '5' })] };
+  window.scrollTo(0, 0); render();
+}
+function fvOpen(id){
+  const f = FV.d.invoices.find(x => x.id === id); if (!f) return;
+  const lines = fvLinesOf(id).map(i => mtLine({ product_id: i.product_id || '', name: i.name, unit: i.unit, qty: i.qty.replace('.', ','), price_net: f.status === 'roboczy' && +i.price_net === 0 ? '' : i.price_net.replace('.', ','), vat_rate: i.vat_rate }));
+  if (f.status === 'roboczy') lines.push(mtLine({ name: '', unit: 'kg', vat_rate: '5' }));
+  FV.ed = { inv: { ...f, buyer: { ...fvBuyerOf(null), ...(f.buyer || {}) }, days: f.due_date ? Math.round((ymdDate(f.due_date) - ymdDate(f.issue_date)) / 864e5) : 0 }, lines };
+  window.scrollTo(0, 0); render();
+}
+function fvEditor(){
+  const E = FV.ed, f = E.inv, ro = f.status !== 'roboczy', dis = ro ? 'disabled' : '', b = f.buyer || {};
+  const odb = (S.data.contractors || []).filter(c => c.type === 'odbiorca' || c.id === f.contractor_id).sort((a, b2) => a.name.localeCompare(b2.name, 'pl'));
+  const t = fvTotals(E.lines), paid = f.id ? fvPaid(f.id) : 0, pays = f.id ? FV.d.payments.filter(p => p.invoice_id === f.id).sort((a, b2) => (a.pay_date || '').localeCompare(b2.pay_date || '')) : [];
+  const [st, tone] = f.id ? fvPayState(f) : ['nowa', 'p-amber'];
+  const order = f.order_id && (S.data.orders || []).find(o => o.id === f.order_id);
+  const wz = f.wz_doc_id && MT.d.docs.find(d => d.id === f.wz_doc_id);
+  return `<div class="head"><div><button class="btn sm ghost" data-act="fv-close">← ${ro ? 'Wróć' : 'Zamknij (zapisz wcześniej)'}</button>
+      <h1 style="margin-top:6px">${f.number ? 'Faktura ' + esc(f.number) : 'Nowa faktura'} <span class="pill ${tone}" style="vertical-align:middle;font-size:12px">${st}</span></h1>
+      <p class="sub">${order ? `Z zamówienia na ${esc(dayLabel(order.delivery_date))}${order.picked_by_name ? ' · złożył ' + esc(order.picked_by_name) : ''} · ` : ''}${wz ? `Towar zdjęty ze stanu: ${esc(wz.number)}${wz.status === 'anulowany' ? ' (anulowane — towar wrócił)' : ''}` : f.status === 'roboczy' ? (f.warehouse_id ? `Po wystawieniu towar zejdzie z magazynu: ${esc(mtWName(f.warehouse_id))}` : 'Bez zdejmowania ze stanu') : 'Bez zdejmowania ze stanu'}</p></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${f.status === 'roboczy' ? `${f.id ? '<button class="btn ghost" data-act="fv-del" style="color:var(--red)">Usuń szkic</button>' : ''}<button class="btn" data-act="fv-save">Zapisz szkic</button><button class="btn pri" data-act="fv-issue">✓ Wystaw fakturę</button>`
+      : `<button class="btn" data-act="fv-print">🖨 Drukuj / PDF</button>${f.status === 'wystawiona' ? `<button class="btn pri" data-act="fv-pay" data-id="${f.id}">+ Wpłata</button><button class="btn ghost" data-act="fv-cancel" style="color:var(--red)">Anuluj</button>` : ''}`}</div></div>
+  <div class="panel" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:14px;margin-bottom:12px">
+    <label class="l small" style="grid-column:span 2">Nabywca (kontrahent)<select data-fvc="contractor_id" ${dis}><option value="">— wpisz dane ręcznie —</option>${odb.map(c => `<option value="${c.id}" ${c.id === f.contractor_id ? 'selected' : ''}>${esc(c.name)}${c.city ? ' — ' + esc(c.city) : ''}</option>`).join('')}</select></label>
+    <label class="l small" style="grid-column:span 2">Nazwa nabywcy *<input data-fvb="name" value="${esc(b.name || '')}" ${dis}></label>
+    <label class="l small">NIP<input data-fvb="nip" value="${esc(b.nip || '')}" ${dis} placeholder="osoba prywatna — puste"></label>
+    <label class="l small">Ulica i numer<input data-fvb="street" value="${esc(b.street || '')}" ${dis}></label>
+    <label class="l small">Kod pocztowy<input data-fvb="postal_code" value="${esc(b.postal_code || '')}" ${dis}></label>
+    <label class="l small">Miejscowość<input data-fvb="city" value="${esc(b.city || '')}" ${dis}></label>
+    <label class="l small">Data wystawienia<input type="date" data-fvi="issue_date" value="${esc(f.issue_date || '')}" ${dis}></label>
+    <label class="l small">Data sprzedaży<input type="date" data-fvi="sale_date" value="${esc(f.sale_date || '')}" ${dis}></label>
+    <label class="l small">Płatność<select data-fvc="payment_method" ${dis}>${FV_PAY.map(m => `<option ${m === f.payment_method ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+    <label class="l small">Termin (dni)<input data-fvi="days" inputmode="numeric" value="${esc(String(f.days ?? ''))}" ${dis}></label>
+    <label class="l small">Termin płatności<input type="date" data-fvi="due_date" value="${esc(f.due_date || '')}" ${dis}></label>
+    ${!ro ? `<label class="l small">Zdejmij towar z magazynu<select data-fvc="warehouse_id">${mtWhOptions(f.warehouse_id || '', '— nie zdejmuj ze stanu —')}</select></label>` : ''}
+    <label class="l small" style="grid-column:1/-1">Uwagi na fakturze<input data-fvi="note" value="${esc(f.note || '')}" ${dis}></label></div>
+  <div class="tw"><table><thead><tr><th style="width:30px">#</th><th>Towar / usługa</th><th class="num" style="width:110px">Ilość</th><th style="width:80px">J.m.</th><th class="num" style="width:120px">Cena netto</th><th style="width:80px">VAT</th><th class="num">Netto</th><th class="num">Brutto</th><th style="width:34px"></th></tr></thead><tbody>
+    ${E.lines.map((l, i) => { const n = fvR2(mtN(l.qty) * mtN(l.price_net)), g = fvR2(n * (1 + fvRate(l.vat_rate)));
+      return `<tr><td class="muted">${i + 1}</td><td>${!ro ? `<div style="display:grid;gap:4px"><select data-fvlc="${l.key}:product_id">${mtProdOptions(l.product_id).replace('— wybierz produkt —', '— z asortymentu (opcjonalnie) —')}</select><input data-fvl="${l.key}:name" value="${esc(l.name || '')}" placeholder="nazwa na fakturze"></div>` : esc(l.name)}</td>
+        <td><input data-fvl="${l.key}:qty" inputmode="decimal" value="${esc(l.qty)}" ${dis} style="text-align:right"></td>
+        <td><select data-fvlc="${l.key}:unit" ${dis}>${['kg', 'szt', 'usł.', 'kpl'].map(u => `<option ${u === l.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></td>
+        <td><input data-fvl="${l.key}:price_net" inputmode="decimal" value="${esc(l.price_net)}" ${dis} style="text-align:right"></td>
+        <td><select data-fvlc="${l.key}:vat_rate" ${dis}>${FV_VAT.map(v => `<option value="${v}" ${String(l.vat_rate) === v ? 'selected' : ''}>${fvVatTxt(v)}</option>`).join('')}</select></td>
+        <td class="num" data-fvn="${l.key}">${n ? fMoney(n) : ''}</td><td class="num" data-fvg="${l.key}">${n ? fMoney(g) : ''}</td>
+        <td>${!ro ? `<button type="button" class="btn sm ghost" data-act="fv-lrm" data-k="${l.key}">✕</button>` : ''}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td></td><td>${!ro ? '<button type="button" class="btn sm" data-act="fv-ladd">+ Dodaj pozycję</button>' : ''}</td><td colspan="7" class="num" id="fv-tot">${fvTotTxt(t)}</td></tr></tfoot></table></div>
+  ${f.id && f.status !== 'roboczy' ? `<div class="panel" style="margin-top:12px;padding:14px"><h3 style="margin:0 0 8px">Wpłaty</h3>
+    ${pays.length ? `<table><tbody>${pays.map(p => `<tr><td>${esc(p.pay_date)}</td><td>${esc(p.method || '')}${p.source === 'wyciag' ? ' <span class="pill p-blue">wyciąg</span>' : ''}</td><td class="small muted">${esc(p.title || p.note || '')}</td><td class="num"><b>${fMoney(p.amount)}</b></td><td style="text-align:right"><button class="btn sm ghost" data-act="fv-pay-del" data-id="${p.id}" style="color:var(--red)">Usuń</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted" style="margin:0">Brak wpłat.</p>'}
+    <p style="margin:10px 0 0">Zapłacono <b>${fMoney(paid)}</b> z ${fMoney(f.gross)} · pozostało <b style="color:${fvLeft(f) > 0.005 ? 'var(--red)' : 'var(--green)'}">${fMoney(Math.max(0, fvLeft(f)))}</b>${fvLeft(f) < -0.005 ? ` · <b>nadpłata ${fMoney(-fvLeft(f))}</b>` : ''}</p></div>` : ''}
+  ${ro ? `<p class="small muted" style="margin-top:10px">${f.issued_at ? `Wystawił: ${esc(f.issued_by_name || '?')}, ${new Date(f.issued_at).toLocaleString('pl-PL')}` : ''}${f.cancelled_at ? ` · Anulował: ${esc(f.cancelled_by_name || '?')}, ${new Date(f.cancelled_at).toLocaleString('pl-PL')}` : ''} · KSeF: ${esc(f.ksef_number || f.ksef_status || 'nie wysłano (wysyłka w kolejnym etapie)')}</p>` : ''}`;
+}
+const fvTotTxt = t => `${t.rates.map(r => `<span class="small muted">${fvVatTxt(r.rate)}: ${fMoney(r.net)} + ${fMoney(r.vat)}</span>`).join(' · ')}<br>netto <b>${fMoney(t.net)}</b> · VAT ${fMoney(t.vat)} · brutto <b style="font-size:16px">${fMoney(t.gross)}</b>`;
+function fvCalcDom(){
+  const E = FV.ed; if (!E) return;
+  for (const l of E.lines) { const n = fvR2(mtN(l.qty) * mtN(l.price_net)), g = fvR2(n * (1 + fvRate(l.vat_rate)));
+    const a = document.querySelector(`[data-fvn="${l.key}"]`), b = document.querySelector(`[data-fvg="${l.key}"]`); if (a) a.textContent = n ? fMoney(n) : ''; if (b) b.textContent = n ? fMoney(g) : ''; }
+  const t = $('#fv-tot'); if (t) t.innerHTML = fvTotTxt(fvTotals(E.lines));
+}
+function fvValidate(E, strict){
+  const f = E.inv;
+  if (!f.issue_date || !f.sale_date) throw new Error('Podaj datę wystawienia i sprzedaży.');
+  if (!strict) return;
+  const set = fvSet();
+  if (!set.name || !set.nip) throw new Error('Uzupełnij dane firmy (zakładka „Dane firmy”).');
+  if (!String((f.buyer || {}).name || '').trim()) throw new Error('Podaj nazwę nabywcy.');
+  const ls = E.lines.filter(l => mtN(l.qty) > 0 && (l.name || l.product_id));
+  if (!ls.length) throw new Error('Dodaj przynajmniej jedną pozycję z ilością.');
+  const bad = ls.filter(l => String(l.price_net).trim() === '' || !(mtN(l.price_net) > 0)); if (bad.length) throw new Error('Uzupełnij ceny (większe od zera): ' + bad.map(l => l.name || mtPName(l.product_id)).join(', '));
+  const noName = ls.filter(l => !String(l.name || '').trim()); if (noName.length) throw new Error('Każda pozycja musi mieć nazwę.');
+  if (f.payment_method === 'przelew' && !set.bank_account) throw new Error('Przy płatności przelewem uzupełnij numer konta w danych firmy.');
+}
+async function fvSave(E, quiet){
+  fvValidate(E, false);
+  const f = E.inv, set = fvSet();
+  const row = { issue_date: f.issue_date, sale_date: f.sale_date, due_date: f.due_date || null, payment_method: f.payment_method || 'przelew', contractor_id: f.contractor_id || null,
+    buyer: { ...fvBuyerOf(null), ...(f.buyer || {}) }, seller: { name: set.name || '', nip: set.nip || '', street: set.street || '', postal_code: set.postal_code || '', city: set.city || '', bank_account: set.bank_account || '', bank_name: set.bank_name || '', phone: set.phone || '', email: set.email || '' },
+    order_id: f.order_id || null, warehouse_id: f.warehouse_id || null, note: f.note || null, updated_at: new Date().toISOString() };
+  const t = fvTotals(E.lines); Object.assign(row, { net: t.net, vat: t.vat, gross: t.gross });
+  const saved = f.id ? await db.update('mt_invoices', f.id, row) : await db.insert('mt_invoices', { ...row, kind: 'FV', status: 'roboczy', created_by_name: Auth.user.display_name });
+  const want = E.lines.filter(l => mtN(l.qty) > 0 && (l.name || l.product_id)).map((l, i) => ({ invoice_id: saved.id, line: i + 1, product_id: l.product_id || null, name: String(l.name || mtPName(l.product_id)).trim(), unit: l.unit || 'kg',
+    qty: mtR(mtN(l.qty)), price_net: mtR(mtN(l.price_net), 4), vat_rate: l.vat_rate || '5' }));
+  if (db.kind === 'supabase') { const c = db.client, chk = ({ error }) => { if (error) throw new Error(error.message); };
+    chk(await c.from('mt_invoice_items').delete().eq('invoice_id', saved.id)); if (want.length) chk(await c.from('mt_invoice_items').insert(want)); }
+  else { for (const i of await db.list('mt_invoice_items', { eq: { invoice_id: saved.id } })) await db.remove('mt_invoice_items', i.id); for (const w of want) await db.insert('mt_invoice_items', w); }
+  E.inv = { ...E.inv, ...saved };
+  if (!quiet) { await fvLoad(true); toast('Zapisano szkic.'); render(); }
+  return saved;
+}
+async function fvIssue(E){
+  fvValidate(E, true);
+  const saved = await fvSave(E, true);
+  const r = await db.rpc('mt_invoice_issue', { p_inv: saved.id });
+  return r;
+}
+
+// ---- rozrachunki ----
+function fvReceivables(){
+  const by = new Map();
+  for (const f of FV.d.invoices) { if (f.status !== 'wystawiona') continue; const left = fvLeft(f); const k = f.contractor_id || 'b:' + ((f.buyer || {}).name || '');
+    const x = by.get(k) || { key: k, cid: f.contractor_id, name: (f.buyer || {}).name || '?', left: 0, late: 0, maxLate: 0, n: 0, inv: [] };
+    if (left > 0.005) { x.left += left; x.n++; x.inv.push(f); const dl = fvDaysLate(f); if (dl > 0) { x.late += left; x.maxLate = Math.max(x.maxLate, dl); } }
+    by.set(k, x); }
+  for (const p of FV.d.payments) if (!p.invoice_id && p.contractor_id) { const x = by.get(p.contractor_id); if (x) x.left -= +p.amount; }
+  const rows = [...by.values()].filter(x => Math.abs(x.left) > 0.005).sort((a, b) => b.late - a.late || b.left - a.left);
+  const tot = rows.reduce((s, x) => ({ l: s.l + x.left, d: s.d + x.late }), { l: 0, d: 0 });
+  return `<div class="stats" style="margin-bottom:12px"><div class="stat"><b>${fMoney(tot.l)}</b><span>należności razem</span></div><div class="stat"><b style="color:${tot.d > 0 ? 'var(--red)' : 'inherit'}">${fMoney(tot.d)}</b><span>po terminie</span></div><div class="stat"><b>${rows.filter(x => x.late > 0).length}</b><span>klientów zalega</span></div></div>
+  ${rows.length ? `<div class="tw"><table><thead><tr><th>Kontrahent</th><th class="num">Faktur</th><th class="num">Do zapłaty</th><th class="num">Po terminie</th><th class="num">Najdłużej</th><th>Termin klienta</th><th></th></tr></thead><tbody>
+    ${rows.map(x => { const cl = x.cid ? fvClient(x.cid) : {}, open = FV.open[x.key];
+      return `<tr data-act="fv-rz" data-k="${esc(x.key)}" style="cursor:pointer"><td><b>${open ? '▾' : '▸'} ${esc(x.name)}</b></td><td class="num">${x.n}</td><td class="num"><b>${fMoney(x.left)}</b></td>
+        <td class="num" style="${x.late > 0 ? 'color:var(--red);font-weight:700' : ''}">${x.late > 0 ? fMoney(x.late) : '–'}</td><td class="num">${x.maxLate ? x.maxLate + ' dn.' : '–'}</td>
+        <td class="small">${x.cid ? `${cl.payment_days != null ? cl.payment_days + ' dni' : 'domyślny'}${cl.payment_method ? ', ' + esc(cl.payment_method) : ''}` : ''}</td>
+        <td style="white-space:nowrap;text-align:right">${x.cid ? `<button class="btn sm" data-act="fv-pay-client" data-id="${x.cid}">+ Wpłata</button> <button class="btn sm ghost" data-act="fv-terms" data-id="${x.cid}" title="Termin płatności klienta">⚙</button>` : ''} ${x.late > 0 ? `<button class="btn sm ghost" data-act="fv-dun" data-k="${esc(x.key)}">Wezwanie</button>` : ''}</td></tr>
+      ${open ? x.inv.sort((a, b) => (a.due_date || '').localeCompare(b.due_date || '')).map(f => { const [st, tone] = fvPayState(f);
+        return `<tr data-act="fv-open" data-id="${f.id}" style="cursor:pointer;background:var(--bg)"><td class="small" style="padding-left:28px">${esc(f.number)} · ${esc(f.issue_date)}</td><td></td><td class="num small">${fMoney(fvLeft(f))} <span class="muted">z ${fMoney(f.gross)}</span></td><td colspan="2" class="small">termin ${esc(f.due_date || '–')}</td><td colspan="2"><span class="pill ${tone}">${st}</span></td></tr>`; }).join('') : ''}`; }).join('')}</tbody></table></div>`
+    : '<div class="panel empty" style="text-align:center">Brak należności — wszystkie wystawione faktury są zapłacone.</div>'}
+  <p class="small muted" style="margin-top:8px">„+ Wpłata” przy kliencie rozkłada kwotę na jego najstarsze nieopłacone faktury. „Wezwanie” drukuje wezwanie do zapłaty z listą zaległych faktur.</p>`;
+}
+// rozdział wpłaty klienta na najstarsze faktury
+function fvAllocate(cid, amount){
+  const open = FV.d.invoices.filter(f => f.contractor_id === cid && f.status === 'wystawiona' && fvLeft(f) > 0.005).sort((a, b) => (a.due_date || a.issue_date || '').localeCompare(b.due_date || b.issue_date || '') || (a.seq || 0) - (b.seq || 0));
+  const out = []; let rest = fvR2(amount);
+  for (const f of open) { if (rest <= 0.005) break; const a = Math.min(rest, fvLeft(f)); out.push({ invoice_id: f.id, amount: fvR2(a), f }); rest = fvR2(rest - a); }
+  if (rest > 0.005) out.push({ invoice_id: null, amount: rest });
+  return out;
+}
+
+// ---- wpłaty ----
+function fvPayments(){
+  const list = FV.d.payments.slice().sort((a, b) => (b.pay_date || '').localeCompare(a.pay_date || '') || (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 300);
+  return `<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><button class="btn pri" data-act="fv-pay-client" data-id="">+ Dodaj wpłatę</button>
+    <button class="btn" data-act="fv-bank">⇪ Importuj wyciąg bankowy</button><span class="small muted" style="align-self:center">CSV z banku albo MT940 — program sam dopasuje wpłaty do faktur po numerze, NIP, nazwie lub kwocie.</span></div>
+  ${list.length ? `<div class="tw"><table><thead><tr><th>Data</th><th>Kontrahent</th><th>Faktura</th><th>Tytuł / uwagi</th><th class="num">Kwota</th><th></th></tr></thead><tbody>
+    ${list.map(p => { const f = FV.d.invoices.find(x => x.id === p.invoice_id), c = fvContr(p.contractor_id);
+      return `<tr><td style="white-space:nowrap">${esc(p.pay_date)}</td><td>${esc(c ? c.name : f ? (f.buyer || {}).name : '–')}</td><td>${f ? `<button class="btn sm ghost" data-act="fv-open" data-id="${f.id}">${esc(f.number)}</button>` : '<span class="pill p-amber">nadpłata / nieprzypisana</span>'}</td>
+        <td class="small">${p.source === 'wyciag' ? '<span class="pill p-blue">wyciąg</span> ' : ''}${esc(p.title || p.note || p.method || '')}</td><td class="num"><b>${fMoney(p.amount)}</b></td>
+        <td style="text-align:right"><button class="btn sm ghost" data-act="fv-pay-del" data-id="${p.id}" style="color:var(--red)">Usuń</button></td></tr>`; }).join('')}</tbody></table></div>`
+    : '<div class="panel empty" style="text-align:center">Brak wpłat.</div>'}`;
+}
+function fvPayForm(cid, invId){
+  const f = invId ? FV.d.invoices.find(x => x.id === invId) : null;
+  const odb = (S.data.contractors || []).filter(c => c.type === 'odbiorca').sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  const leftC = id => FV.d.invoices.filter(x => x.contractor_id === id && x.status === 'wystawiona').reduce((s, x) => s + Math.max(0, fvLeft(x)), 0);
+  const m = modal({ title: f ? `Wpłata do ${f.number}` : 'Wpłata od klienta', submit: 'Zapisz wpłatę', body: `<div class="f">
+    ${f ? `<p class="full small muted" style="margin:0">${esc((f.buyer || {}).name || '')} · do zapłaty <b>${fMoney(fvLeft(f))}</b></p>` : `<label class="l full">Kontrahent *<select name="cid" required><option value="">— wybierz —</option>${odb.map(c => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.name)}${leftC(c.id) > 0.005 ? ' — winien ' + fMoney(leftC(c.id)) : ''}</option>`).join('')}</select></label>`}
+    <label class="l">Kwota (zł) *<input name="amount" inputmode="decimal" value="${f ? String(Math.max(0, fvLeft(f)).toFixed(2)).replace('.', ',') : cid ? String(leftC(cid).toFixed(2)).replace('.', ',') : ''}" required></label>
+    <label class="l">Data<input type="date" name="pay_date" value="${fvToday()}"></label>
+    <label class="l">Forma<select name="method">${FV_PAY.map(x => `<option>${x}</option>`).join('')}</select></label>
+    <label class="l full">Uwagi<input name="note" placeholder="np. KP 12/2026"></label>
+    ${f ? '' : '<p class="full small muted" style="margin:0">Kwota zostanie rozłożona na najstarsze nieopłacone faktury klienta. Nadwyżka zapisze się jako nadpłata.</p>'}</div>`,
+    onSubmit: async data => {
+      const amt = fvR2(mtN(data.amount)); if (!(amt > 0)) throw new Error('Podaj kwotę.');
+      const base = { pay_date: data.pay_date || fvToday(), method: data.method, note: data.note || null, source: 'reczna', created_by_name: Auth.user.display_name };
+      if (f) await db.insert('mt_payments', { ...base, invoice_id: f.id, contractor_id: f.contractor_id || null, amount: amt });
+      else { if (!data.cid) throw new Error('Wybierz kontrahenta.'); for (const a of fvAllocate(data.cid, amt)) await db.insert('mt_payments', { ...base, invoice_id: a.invoice_id, contractor_id: data.cid, amount: a.amount }); }
+      closeModal(); await fvLoad(true); if (FV.ed && FV.ed.inv.id) fvOpen(FV.ed.inv.id); else render(); toast('Zapisano wpłatę.');
+    } });
+  return m;
+}
+
+// ---- import wyciągu bankowego (CSV / MT940) ----
+const fvHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 'b' + (h >>> 0).toString(36) + s.length.toString(36); };
+function fvDecode(buf){ const u = new TextDecoder('utf-8').decode(buf); if (!u.includes('\uFFFD')) return u; try { return new TextDecoder('windows-1250').decode(buf); } catch(e){ return u; } }
+function fvParseMT940(txt){
+  const out = [], parts = txt.split(/\r?\n(?=:61:)/);
+  for (const p of parts.slice(1)) {
+    const m = p.match(/^:61:(\d{6})(\d{4})?(R?[CD])([A-Z]?)([\d,]+)/); if (!m) continue;
+    const d = m[1], date = `20${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4, 6)}`, amt = mtN(m[5]) * (m[3].endsWith('D') ? -1 : 1);
+    const t86 = (p.split(/\r?\n:86:/)[1] || '').split(/\r?\n:6[2-5][FM]?:/)[0].replace(/\r?\n/g, '').replace(/[<~^]\d{2}/g, ' ').replace(/\s+/g, ' ').trim();
+    out.push({ date, amount: amt, title: t86, party: '' });
+  }
+  return out;
+}
+function fvParseCSV(txt){
+  const lines = txt.split(/\r?\n/).filter(l => l.trim());
+  const delim = [';', '\t', ','].sort((a, b) => (lines.slice(0, 20).join('\n').split(b).length) - (lines.slice(0, 20).join('\n').split(a).length))[0];
+  const split = l => { const r = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === delim && !q) { r.push(cur); cur = ''; } else cur += ch; } r.push(cur); return r.map(x => x.trim()); };
+  const rows = lines.map(split);
+  const hi = rows.findIndex(r => r.some(c => /kwota|amount/i.test(c)) && r.some(c => /data|date/i.test(c))); if (hi < 0) return [];
+  const h = rows[hi].map(c => c.toLowerCase());
+  const col = (...re) => h.findIndex(c => re.some(x => x.test(c)));
+  const cD = col(/data operacji/, /data transakcji/, /data księgowania/, /^data/, /date/), cA = col(/^kwota/, /kwota operacji/, /kwota/, /amount/);
+  const cT = col(/tytu/, /opis/, /szczeg/, /description/, /title/), cP = col(/nadawc/, /kontrahent/, /nazwa/, /zleceniodawc/, /odbiorca\/nadawca/, /counterparty/);
+  const normDate = s => { s = String(s || '').trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return m[0]; m = s.match(/^(\d{2})[.\-/](\d{2})[.\-/](\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : s; };
+  return rows.slice(hi + 1).filter(r => r.length > Math.max(cD, cA)).map(r => ({ date: normDate(r[cD]), amount: mtN(String(r[cA]).replace(/[^\d,.\-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '')), title: cT >= 0 ? r[cT] : '', party: cP >= 0 ? r[cP] : '' }))
+    .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.amount);
+}
+function fvMatch(tx){
+  const open = FV.d.invoices.filter(f => f.status === 'wystawiona' && fvLeft(f) > 0.005), text = (tx.title + ' ' + tx.party).toUpperCase();
+  const norm = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+  const T = norm(text);
+  let f = open.find(x => x.number && T.includes(norm(x.number)));
+  if (!f) { const m = text.match(/(\d{1,6})\s*\/\s*(20\d{2})/g); if (m) f = open.find(x => m.some(z => norm(z) === `${x.seq}/${x.year}`)); }
+  if (f) return { f, why: 'numer faktury w tytule' };
+  const digits = text.replace(/[^\d]/g, ' ');
+  const byC = open.filter(x => { const b = x.buyer || {}, nip = String(b.nip || '').replace(/\D/g, ''); if (nip.length === 10 && digits.replace(/\s/g, '').includes(nip)) return true;
+    const words = String(b.name || '').toUpperCase().split(/[^A-ZĄĆĘŁŃÓŚŹŻ0-9]+/).filter(w => w.length >= 4 && !/^(SPÓŁKA|SPOLKA|FIRMA|HANDLOWA|USŁUGI|USLUGI|SKLEP)$/.test(w)); return words.length && words.some(w => text.includes(w)); });
+  if (byC.length) { const same = byC.find(x => Math.abs(fvLeft(x) - tx.amount) < 0.01); f = same || byC.sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))[0]; return { f, why: same ? 'kontrahent i kwota' : 'kontrahent (najstarsza faktura)' }; }
+  const amt = open.filter(x => Math.abs(fvLeft(x) - tx.amount) < 0.01); if (amt.length === 1) return { f: amt[0], why: 'ta sama kwota' };
+  return { f: null, why: '' };
+}
+function fvBankImport(){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv,.txt,.sta,.mt940,.940';
+  inp.onchange = async () => {
+    const file = inp.files[0]; if (!file) return;
+    const txt = fvDecode(await file.arrayBuffer());
+    let tx = /:61:\d{6}/.test(txt) ? fvParseMT940(txt) : fvParseCSV(txt);
+    tx = tx.filter(t => t.amount > 0);
+    if (!tx.length) { toast('Nie znalazłem wpływów w tym pliku. Wyeksportuj z banku historię w CSV albo MT940.', 'warn'); return; }
+    const have = new Set(FV.d.payments.map(p => p.bank_ref).filter(Boolean));
+    const rows = tx.map((t, i) => { const ref = fvHash([t.date, t.amount.toFixed(2), t.title, t.party].join('|')); return { ...t, i, ref, dup: have.has(ref), ...(have.has(ref) ? { f: null, why: '' } : fvMatch(t)) }; });
+    const open = FV.d.invoices.filter(f => f.status === 'wystawiona' && fvLeft(f) > 0.005).sort((a, b) => ((a.buyer || {}).name || '').localeCompare((b.buyer || {}).name || '', 'pl'));
+    const opt = sel => `<option value="">— pomiń —</option>${open.map(f => `<option value="${f.id}" ${sel && sel.id === f.id ? 'selected' : ''}>${esc(f.number)} · ${esc((f.buyer || {}).name || '')} · ${fMoney(fvLeft(f))}</option>`).join('')}`;
+    const m = modal({ title: `Wyciąg: ${rows.length} ${plPL(rows.length, 'wpływ', 'wpływy', 'wpływów')}`, wide: true, submit: 'Zapisz dopasowane wpłaty', body: `
+      <p class="small muted" style="margin:0 0 8px">Sprawdź dopasowania. Wpływy oznaczone jako już zaimportowane zostaną pominięte.</p>
+      <div class="tw" style="max-height:60vh;overflow:auto"><table><thead><tr><th>Data</th><th>Od kogo / tytuł</th><th class="num">Kwota</th><th>Faktura</th></tr></thead><tbody>
+      ${rows.map(r => `<tr style="${r.dup ? 'opacity:.5' : ''}"><td style="white-space:nowrap">${esc(r.date)}</td><td class="small"><b>${esc(r.party || '')}</b><br>${esc(r.title || '')}</td><td class="num"><b>${fMoney(r.amount)}</b></td>
+        <td>${r.dup ? '<span class="pill p-grey">już zaimportowane</span>' : `<select class="fvb-sel" data-i="${r.i}" style="max-width:320px">${opt(r.f)}</select>${r.why ? `<br><span class="small" style="color:var(--green)">✓ ${esc(r.why)}</span>` : ''}`}</td></tr>`).join('')}</tbody></table></div>`,
+      onSubmit: async () => {
+        let n = 0;
+        for (const s of m.querySelectorAll('.fvb-sel')) { if (!s.value) continue; const r = rows[+s.dataset.i], f = FV.d.invoices.find(x => x.id === s.value);
+          await db.insert('mt_payments', { invoice_id: f.id, contractor_id: f.contractor_id || null, pay_date: r.date, amount: fvR2(r.amount), method: 'przelew', source: 'wyciag', bank_ref: r.ref, title: [r.party, r.title].filter(Boolean).join(' · ').slice(0, 400), created_by_name: Auth.user.display_name }); n++; }
+        closeModal(); await fvLoad(true); render(); toast(n ? `Zapisano ${n} ${plPL(n, 'wpłatę', 'wpłaty', 'wpłat')}.` : 'Nic nie zapisano.');
+      } });
+  };
+  inp.click();
+}
+
+// ---- dane firmy ----
+function fvSettings(){
+  const s = fvSet();
+  const fld = (k, l, ph = '', full) => `<label class="l${full ? ' full' : ''}">${l}<input data-fvs="${k}" value="${esc(s[k] || '')}" placeholder="${esc(ph)}"></label>`;
+  return `<div class="panel" style="max-width:760px"><h2>Dane sprzedawcy na fakturze</h2><div class="f">
+    ${fld('name', 'Pełna nazwa firmy *', 'np. STAR DRÓB Sp. z o.o.', true)}${fld('nip', 'NIP *', '0000000000')}${fld('phone', 'Telefon')}
+    ${fld('street', 'Ulica i numer')}${fld('postal_code', 'Kod pocztowy')}${fld('city', 'Miejscowość')}${fld('email', 'E-mail')}
+    ${fld('bank_account', 'Numer konta (do przelewów)', 'PL00 0000 0000 0000 0000 0000 0000', true)}${fld('bank_name', 'Nazwa banku')}
+    <label class="l">Domyślny termin płatności (dni)<input data-fvs="days" inputmode="numeric" value="${esc(String(s.days ?? 14))}"></label>
+    <label class="l">Faktura zdejmuje towar z magazynu<select data-fvs="warehouse_id"><option value="">— nie zdejmuj ze stanu —</option>${mtWhs().map(w => `<option value="${w.id}" ${s.stock !== false && (s.warehouse_id || (mtWhs()[0] || {}).id) === w.id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></label>
+    ${fld('footer', 'Stopka faktury (opcjonalnie)', 'np. BDO, nr weterynaryjny', true)}</div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" data-act="fv-set-save">Zapisz dane firmy</button></div></div>
+  <div class="panel" style="max-width:760px"><h2>Ceny i stawki VAT</h2><p class="small muted">Ceny netto i stawki VAT do automatycznych faktur ustawiasz w <b>Magazyn towarów → Ceny ewidencyjne</b>. Termin płatności konkretnego klienta — w Rozrachunkach (⚙ przy kliencie) albo w podglądzie faktury.</p></div>
+  <div class="panel" style="max-width:760px"><h2>KSeF</h2><p class="small muted" style="margin:0">Wysyłka faktur do KSeF to następny krok. Będzie potrzebny token KSeF firmy — zapiszemy go bezpiecznie po stronie serwera (funkcja w Supabase), nigdy w pliku aplikacji.</p></div>`;
+}
+
+// ---- wydruk faktury i wezwania ----
+function plWords(n){
+  n = Math.floor(Math.abs(n)); if (!n) return 'zero';
+  const j = ['', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć'], nt = ['dziesięć', 'jedenaście', 'dwanaście', 'trzynaście', 'czternaście', 'piętnaście', 'szesnaście', 'siedemnaście', 'osiemnaście', 'dziewiętnaście'];
+  const d = ['', '', 'dwadzieścia', 'trzydzieści', 'czterdzieści', 'pięćdziesiąt', 'sześćdziesiąt', 'siedemdziesiąt', 'osiemdziesiąt', 'dziewięćdziesiąt'], s = ['', 'sto', 'dwieście', 'trzysta', 'czterysta', 'pięćset', 'sześćset', 'siedemset', 'osiemset', 'dziewięćset'];
+  const g = [['', '', ''], ['tysiąc', 'tysiące', 'tysięcy'], ['milion', 'miliony', 'milionów'], ['miliard', 'miliardy', 'miliardów']];
+  const out = []; let k = 0;
+  while (n > 0) { const t = n % 1000; n = Math.floor(n / 1000);
+    if (t) { const h = Math.floor(t / 100), r = t % 100, u = r % 10, w = [s[h]]; if (r >= 10 && r < 20) w.push(nt[r - 10]); else w.push(d[Math.floor(r / 10)], j[u]);
+      const form = !k ? '' : t === 1 ? g[k][0] : (u >= 2 && u <= 4 && !(r >= 12 && r <= 14)) ? g[k][1] : g[k][2];
+      out.unshift(k && t === 1 ? form : w.filter(Boolean).join(' ') + (form ? ' ' + form : '')); }
+    k++; }
+  return out.join(' ');
+}
+const fvSlownie = v => { const zl = Math.floor(fvR2(v) + 1e-9), gr = Math.round((fvR2(v) - zl) * 100); return `${plWords(zl)} zł ${String(gr).padStart(2, '0')}/100`; };
+const fvPrintCss = 'body{font:12px Arial,sans-serif;margin:28px;color:#111}h1{font-size:20px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee;font-size:11px}.n{text-align:right;white-space:nowrap}.two{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:14px}.box{border:1px solid #ccc;padding:8px 10px;border-radius:4px}.box b.t{display:block;font-size:10px;color:#666;text-transform:uppercase;margin-bottom:4px}.sum{width:auto;margin-left:auto}.big{font-size:16px}.s{margin-top:50px;display:flex;justify-content:space-between}.s div{border-top:1px solid #333;width:38%;text-align:center;padding-top:4px;font-size:10px;color:#555}@media print{body{margin:10mm}}';
+function fvPrintHtml(f){
+  const s = f.seller || {}, b = f.buyer || {}, ls = fvLinesOf(f.id), t = fvTotals(ls), paid = fvPaid(f.id), set = fvSet();
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><img src="${typeof LOGO_PLAIN !== 'undefined' ? LOGO_PLAIN : ''}" style="height:46px" onerror="this.remove()"></div>
+      <div style="text-align:right">Miejsce wystawienia: ${esc(s.city || '')}<br>Data wystawienia: <b>${esc(f.issue_date)}</b><br>Data sprzedaży: <b>${esc(f.sale_date)}</b></div></div>
+    <h1>Faktura VAT nr ${esc(f.number || 'SZKIC')}</h1>${f.status === 'anulowana' ? '<p style="color:#c00;font-weight:700">ANULOWANA</p>' : ''}
+    <div class="two"><div class="box"><b class="t">Sprzedawca</b><b>${esc(s.name || '')}</b><br>${esc(fvAddr(s))}<br>NIP: ${esc(s.nip || '')}${s.phone ? '<br>tel. ' + esc(s.phone) : ''}${s.email ? '<br>' + esc(s.email) : ''}</div>
+      <div class="box"><b class="t">Nabywca</b><b>${esc(b.name || '')}</b><br>${esc(fvAddr(b))}${b.nip ? '<br>NIP: ' + esc(b.nip) : ''}</div></div>
+    <table><thead><tr><th>Lp.</th><th>Nazwa towaru / usługi</th><th class="n">Ilość</th><th>J.m.</th><th class="n">Cena netto</th><th class="n">Wartość netto</th><th class="n">VAT</th><th class="n">Kwota VAT</th><th class="n">Wartość brutto</th></tr></thead><tbody>
+      ${ls.map((l, i) => { const n = fvR2(mtN(l.qty) * mtN(l.price_net)), v = fvR2(n * fvRate(l.vat_rate));
+        return `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td class="n">${(+l.qty).toLocaleString('pl-PL', { maximumFractionDigits: 3 })}</td><td>${esc(l.unit)}</td><td class="n">${fMoney(l.price_net)}</td><td class="n">${fMoney(n)}</td><td class="n">${fvVatTxt(l.vat_rate)}</td><td class="n">${fMoney(v)}</td><td class="n">${fMoney(n + v)}</td></tr>`; }).join('')}</tbody></table>
+    <table class="sum"><thead><tr><th>Stawka VAT</th><th class="n">Netto</th><th class="n">VAT</th><th class="n">Brutto</th></tr></thead><tbody>
+      ${t.rates.map(r => `<tr><td>${fvVatTxt(r.rate)}</td><td class="n">${fMoney(r.net)}</td><td class="n">${fMoney(r.vat)}</td><td class="n">${fMoney(r.gross)}</td></tr>`).join('')}
+      <tr><td><b>Razem</b></td><td class="n"><b>${fMoney(t.net)}</b></td><td class="n"><b>${fMoney(t.vat)}</b></td><td class="n"><b>${fMoney(t.gross)}</b></td></tr></tbody></table>
+    <p class="big" style="margin-top:14px">Do zapłaty: <b>${fMoney(Math.max(0, t.gross - paid))}</b>${paid > 0.005 ? ` <span style="font-size:12px">(zapłacono ${fMoney(paid)})</span>` : ''}</p>
+    <p>Słownie: ${esc(fvSlownie(Math.max(0, t.gross - paid)))}</p>
+    <p>Sposób płatności: <b>${esc(f.payment_method)}</b>${f.due_date ? ` · termin płatności: <b>${esc(f.due_date)}</b>` : ''}${f.payment_method === 'przelew' && s.bank_account ? `<br>Konto: <b>${esc(s.bank_account)}</b>${s.bank_name ? ' (' + esc(s.bank_name) + ')' : ''}` : ''}</p>
+    ${f.note ? `<p>Uwagi: ${esc(f.note)}</p>` : ''}
+    <div class="s"><div>Osoba upoważniona do odbioru</div><div>Wystawił(a): ${esc(f.issued_by_name || '')}</div></div>
+    ${set.footer ? `<p style="margin-top:24px;font-size:10px;color:#666;text-align:center">${esc(set.footer)}</p>` : ''}`;
+}
+function fvOpenPrint(title, html){
+  const w = window.open('', '_blank'); if (!w) { toast('Przeglądarka zablokowała okno wydruku.', 'warn'); return; }
+  w.document.write(`<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${fvPrintCss}</style></head><body>${html}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+function fvDunning(key){
+  const set = fvSet(), inv = FV.d.invoices.filter(f => f.status === 'wystawiona' && fvLeft(f) > 0.005 && fvDaysLate(f) > 0 && (f.contractor_id || 'b:' + ((f.buyer || {}).name || '')) === key)
+    .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''));
+  if (!inv.length) return; const b = inv[0].buyer || {}, tot = inv.reduce((s, f) => s + fvLeft(f), 0);
+  fvOpenPrint('Wezwanie do zapłaty', `<div style="text-align:right">${esc(set.city || '')}, ${esc(fvToday())}</div>
+    <div class="two"><div class="box"><b class="t">Wierzyciel</b><b>${esc(set.name || '')}</b><br>${esc(fvAddr(set))}<br>NIP: ${esc(set.nip || '')}</div><div class="box"><b class="t">Dłużnik</b><b>${esc(b.name || '')}</b><br>${esc(fvAddr(b))}${b.nip ? '<br>NIP: ' + esc(b.nip) : ''}</div></div>
+    <h1 style="margin-top:24px;text-align:center">WEZWANIE DO ZAPŁATY</h1>
+    <p>Uprzejmie informujemy, że na dzień ${esc(fvToday())} nie odnotowaliśmy wpłat za poniższe faktury, których termin płatności już minął:</p>
+    <table><thead><tr><th>Faktura</th><th>Data wystawienia</th><th>Termin płatności</th><th class="n">Dni po terminie</th><th class="n">Do zapłaty</th></tr></thead><tbody>
+      ${inv.map(f => `<tr><td>${esc(f.number)}</td><td>${esc(f.issue_date)}</td><td>${esc(f.due_date)}</td><td class="n">${fvDaysLate(f)}</td><td class="n">${fMoney(fvLeft(f))}</td></tr>`).join('')}
+      <tr><td colspan="4"><b>Razem</b></td><td class="n"><b>${fMoney(tot)}</b></td></tr></tbody></table>
+    <p style="margin-top:14px">Prosimy o niezwłoczną wpłatę kwoty <b>${fMoney(tot)}</b> (słownie: ${esc(fvSlownie(tot))}) na rachunek <b>${esc(set.bank_account || '')}</b> w terminie 7 dni od otrzymania niniejszego wezwania. Jeżeli należność została już uregulowana, prosimy uznać wezwanie za nieaktualne.</p>
+    <div class="s"><div></div><div>${esc(set.name || '')}</div></div>`);
+}
+
+// lokalnie (bez Supabase) — te same operacje co funkcje w bazie
+async function fvLocalIssue({ p_inv }){
+  const f = await db.get('mt_invoices', p_inv); if (!f) throw new Error('Nie znaleziono faktury.'); if (f.status !== 'roboczy') throw new Error('Faktura jest już wystawiona albo anulowana.');
+  const its = await db.list('mt_invoice_items', { eq: { invoice_id: p_inv } }); if (!its.length) throw new Error('Faktura nie ma pozycji.');
+  const y = +String(f.issue_date).slice(0, 4), all = await db.list('mt_invoices'), n = all.filter(x => x.kind === 'FV' && x.year === y).reduce((m, x) => Math.max(m, x.seq || 0), 0) + 1, number = `FV/${n}/${y}`;
+  const t = fvTotals(its.map(i => ({ ...i, qty: String(i.qty), price_net: String(i.price_net) })));
+  let wz = null;
+  if (f.warehouse_id && its.some(i => i.product_id)) {
+    await mtLoad(true); const st = mtLedger(), wy = +String(f.sale_date).slice(0, 4), wn = MT.d.docs.filter(d => d.kind === 'WZ' && d.year === wy).reduce((m, d) => Math.max(m, d.seq || 0), 0) + 1;
+    const rows = its.filter(i => i.product_id).map(i => { const p = prodById(i.product_id), du = defUnit(p); let q = i.unit === du ? +i.qty : p && p.kg_per_piece ? (du === 'kg' ? i.qty * p.kg_per_piece : i.qty / p.kg_per_piece) : null;
+      if (q == null) throw new Error(`Nie da się przeliczyć ${i.name} z ${i.unit} na ${du} — uzupełnij średnią wagę sztuki w asortymencie.`); return { line: i.line, product_id: i.product_id, warehouse_id: f.warehouse_id, dir: -1, qty: mtR(q), cost: mtR(mtAvg(st, i.product_id, f.warehouse_id), 4) }; });
+    const d = await db.insert('mt_docs', { kind: 'WZ', doc_date: f.sale_date, warehouse_id: f.warehouse_id, contractor_id: f.contractor_id, supplier_name: (f.buyer || {}).name, supplier_doc: number, note: 'Do faktury ' + number, status: 'zatwierdzony', seq: wn, year: wy, number: `WZ/${wn}/${wy}`, approved_at: new Date().toISOString(), approved_by_name: Auth.user.display_name });
+    for (const r of rows) await db.insert('mt_items', { ...r, doc_id: d.id }); wz = d.id;
+  }
+  return db.update('mt_invoices', p_inv, { status: 'wystawiona', seq: n, year: y, number, wz_doc_id: wz, net: t.net, vat: t.vat, gross: t.gross, issued_at: new Date().toISOString(), issued_by_name: Auth.user.display_name });
+}
+async function fvLocalCancel({ p_inv }){
+  const f = await db.get('mt_invoices', p_inv); if (!f || f.status !== 'wystawiona') throw new Error('Można anulować tylko wystawioną fakturę.');
+  if ((await db.list('mt_payments')).some(p => p.invoice_id === p_inv)) throw new Error('Do faktury są przypisane wpłaty — najpierw je usuń albo przepnij.');
+  if (f.wz_doc_id) await db.update('mt_docs', f.wz_doc_id, { status: 'anulowany', cancelled_at: new Date().toISOString(), cancelled_by_name: Auth.user.display_name });
+  return db.update('mt_invoices', p_inv, { status: 'anulowana', cancelled_at: new Date().toISOString(), cancelled_by_name: Auth.user.display_name });
+}
+Object.assign(LocalRpc, { mt_invoice_issue: fvLocalIssue, mt_invoice_cancel: fvLocalCancel });
+
+const FV_ACTS = {
+  'fv-tab'(el){ FV.tab = el.dataset.k; prefs.set('fvTab', FV.tab); FV.ed = null; render(); },
+  async 'fv-reload'(){ await fvLoad(true); toast('Odświeżono.'); render(); },
+  'fv-st'(el){ FV.st = el.dataset.k; render(); },
+  'fv-month-x'(){ FV.month = ''; render(); },
+  'fv-new'(){ fvNew(); },
+  'fv-open'(el, e){ if (e && e.preventDefault) e.preventDefault(); fvOpen(el.dataset.id); },
+  async 'fv-close'(){ const E = FV.ed; if (E && E.inv.status === 'roboczy' && !E.inv.id && E.lines.some(l => mtN(l.qty) > 0) && !(await confirmBox('Zamknąć bez zapisu?', 'Faktura nie została zapisana.', 'Zamknij bez zapisu'))) return; FV.ed = null; render(); },
+  'fv-ladd'(){ FV.ed.lines.push(mtLine({ name: '', unit: 'kg', vat_rate: (FV.ed.lines.slice(-1)[0] || {}).vat_rate || '5' })); S.keepScroll = true; render(); },
+  'fv-lrm'(el){ FV.ed.lines = FV.ed.lines.filter(l => l.key !== el.dataset.k); if (!FV.ed.lines.length) FV.ed.lines.push(mtLine({ name: '', unit: 'kg', vat_rate: '5' })); S.keepScroll = true; render(); },
+  async 'fv-save'(){ await fvSave(FV.ed, false); },
+  async 'fv-issue'(el){ if (el.disabled) return; el.disabled = true;
+    try { const r = await fvIssue(FV.ed); await fvLoad(true); toast(`Wystawiono ${r && r.number ? r.number : 'fakturę'}.`); fvOpen(r.id); } finally { el.disabled = false; } },
+  async 'fv-del'(){ const f = FV.ed.inv; if (!(await confirmBox('Usunąć szkic faktury?', 'Szkic zostanie usunięty.'))) return;
+    if (db.kind === 'local') for (const i of await db.list('mt_invoice_items', { eq: { invoice_id: f.id } })) await db.remove('mt_invoice_items', i.id);
+    await db.remove('mt_invoices', f.id); FV.ed = null; await fvLoad(true); render(); },
+  async 'fv-cancel'(){ const f = FV.ed.inv;
+    if (!(await confirmBox(`Anulować ${f.number}?`, 'Anuluj tylko fakturę, która nie trafiła do klienta (np. pomyłka). Towar wróci na stan. Numer zostanie w historii jako anulowany.', 'Anuluj fakturę'))) return;
+    await db.rpc('mt_invoice_cancel', { p_inv: f.id }); await fvLoad(true); toast('Faktura anulowana.'); fvOpen(f.id); },
+  'fv-print'(){ const f = FV.d.invoices.find(x => x.id === FV.ed.inv.id); if (f) fvOpenPrint(f.number || 'Faktura', fvPrintHtml(f)); },
+  'fv-pay'(el){ fvPayForm(null, el.dataset.id); },
+  'fv-pay-client'(el){ fvPayForm(el.dataset.id || '', null); },
+  async 'fv-pay-del'(el){ if (!(await confirmBox('Usunąć wpłatę?', 'Wpłata zostanie usunięta, a faktura znów będzie do zapłaty.'))) return; await db.remove('mt_payments', el.dataset.id); await fvLoad(true); if (FV.ed && FV.ed.inv.id) fvOpen(FV.ed.inv.id); else render(); },
+  'fv-bank'(){ fvBankImport(); },
+  'fv-rz'(el, e){ if (e && e.target.closest('button')) return; FV.open[el.dataset.k] = !FV.open[el.dataset.k]; S.keepScroll = true; render(); },
+  'fv-dun'(el){ fvDunning(el.dataset.k); },
+  'fv-terms'(el){ const c = fvContr(el.dataset.id), cl = fvClient(el.dataset.id);
+    modal({ title: `Warunki płatności — ${c ? c.name : ''}`, submit: 'Zapisz', body: `<div class="f"><label class="l">Termin płatności (dni)<input name="days" inputmode="numeric" value="${cl.payment_days != null ? cl.payment_days : ''}" placeholder="domyślny: ${fvSet().days}"></label>
+      <label class="l">Forma płatności<select name="method"><option value="">domyślna (przelew)</option>${FV_PAY.map(m => `<option ${m === cl.payment_method ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>`,
+      onSubmit: async data => { const r = { payment_days: String(data.days).trim() === '' ? null : Math.max(0, Math.min(365, parseInt(data.days, 10) || 0)), payment_method: data.method || null, updated_at: new Date().toISOString() };
+        cl.id ? await db.update('mt_clients', cl.id, r) : await db.insert('mt_clients', { ...r, contractor_id: el.dataset.id }); closeModal(); await fvLoad(true); render(); } }); },
+  'fv-from-order'(el){ const o = (S.data.orders || []).find(x => x.id === el.dataset.id); if (!o) return; const r = fvFromOrder(o); r.lines.push(mtLine({ name: '', unit: 'kg', vat_rate: '5' })); FV.ed = { inv: r.inv, lines: r.lines }; window.scrollTo(0, 0); render(); },
+  async 'fv-auto'(el){
+    const list = fvCandidates(); if (!list.length) return;
+    const set = fvSet(); if (!set.name || !set.nip) { toast('Najpierw uzupełnij dane firmy.', 'warn'); FV.tab = 'ust'; render(); return; }
+    if (!(await confirmBox(`Wystawić ${list.length} ${plPL(list.length, 'fakturę', 'faktury', 'faktur')}?`, 'Faktury zostaną wystawione z ilości wpisanych przez magazyn, a towar zejdzie ze stanu. Zamówienia z brakującą ceną zapiszą się jako szkice do uzupełnienia.', 'Wystaw faktury'))) return;
+    FV.busy = true; render(); let ok = 0, dr = 0; const errs = [];
+    for (const o of list) {
+      const r = fvFromOrder(o), E = { inv: r.inv, lines: r.lines }, c = fvContr(o.contractor_id);
+      try {
+        if (!r.lines.length) { errs.push(`${c.name}: nic nie wydano`); continue; }
+        if (r.miss.length || (r.inv.payment_method === 'przelew' && !set.bank_account)) { E.inv.note = r.miss.length ? 'Brak ceny: ' + r.miss.join(', ') : ''; await fvSave(E, true); dr++; continue; }
+        await fvIssue(E); ok++;
+      } catch(e){ errs.push(`${c ? c.name : '?'}: ${e.message}`); if (E.inv.id) dr++; }
+    }
+    FV.busy = false; await fvLoad(true); FV.tab = 'faktury'; prefs.set('fvTab', 'faktury'); render();
+    toast(`Wystawiono ${ok} ${plPL(ok, 'fakturę', 'faktury', 'faktur')}${dr ? `, ${dr} ${plPL(dr, 'szkic', 'szkice', 'szkiców')} do uzupełnienia` : ''}.${errs.length ? ' Problemy: ' + errs.slice(0, 3).join('; ') : ''}`, errs.length ? 'warn' : undefined);
+  },
+  async 'fv-set-save'(){
+    const r = FV.d.settings.find(x => x.id === 'firma'), data = { ...(r ? r.data : {}) };
+    document.querySelectorAll('[data-fvs]').forEach(i => { data[i.dataset.fvs] = i.value.trim(); });
+    data.days = Math.max(0, Math.min(365, parseInt(data.days, 10) || 0)); data.stock = !!data.warehouse_id; if (!data.warehouse_id) delete data.warehouse_id;
+    if (data.nip && data.nip.replace(/\D/g, '').length !== 10) { toast('NIP powinien mieć 10 cyfr.', 'warn'); return; }
+    r ? await db.update('mt_settings', 'firma', { data, updated_at: new Date().toISOString() }) : await db.insert('mt_settings', { id: 'firma', data });
+    await fvLoad(true); toast('Zapisano dane firmy.'); render();
+  }
+};
+for (const k of Object.keys(FV_ACTS)) ACT_PERM[k] = 'uzytkownicy';
+Object.assign(A, FV_ACTS);
+document.addEventListener('input', e => {
+  const t = e.target, E = FV.ed;
+  if (t.dataset.input === 'fv-q') { FV.q = t.value; const pos = t.selectionStart; render().then(() => { const i = $('[data-input="fv-q"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
+  if (!E) return;
+  if (t.dataset.fvb) E.inv.buyer = { ...(E.inv.buyer || {}), [t.dataset.fvb]: t.value };
+  if (t.dataset.fvi) { E.inv[t.dataset.fvi] = t.value;
+    if (t.dataset.fvi === 'days' || t.dataset.fvi === 'issue_date') { const n = parseInt(E.inv.days, 10); if (!isNaN(n) && E.inv.issue_date) { E.inv.due_date = addDays(E.inv.issue_date, n); const d = $('[data-fvi="due_date"]'); if (d) d.value = E.inv.due_date; } }
+    if (t.dataset.fvi === 'due_date' && E.inv.issue_date && t.value) { E.inv.days = Math.round((ymdDate(t.value) - ymdDate(E.inv.issue_date)) / 864e5); const d = $('[data-fvi="days"]'); if (d) d.value = E.inv.days; } }
+  if (t.dataset.fvl) { const [key, f] = t.dataset.fvl.split(':'), l = E.lines.find(x => x.key === key); if (l) { l[f] = t.value; fvCalcDom(); } }
+});
+document.addEventListener('change', e => {
+  const t = e.target, E = FV.ed, k = t.dataset.change;
+  if (k === 'fv-month') { FV.month = t.value; render(); return; }
+  if (k === 'fv-from') { FV.from = t.value; render(); return; }
+  if (k === 'fv-to') { FV.to = t.value; render(); return; }
+  if (!E) return;
+  if (t.dataset.fvc) { const f = t.dataset.fvc; E.inv[f] = t.value || (f === 'warehouse_id' ? null : '');
+    if (f === 'contractor_id') { const c = fvContr(t.value), cl = fvClient(t.value); if (c) { E.inv.buyer = fvBuyerOf(c); if (cl.payment_days != null) { E.inv.days = cl.payment_days; E.inv.due_date = addDays(E.inv.issue_date, cl.payment_days); } if (cl.payment_method) E.inv.payment_method = cl.payment_method; } }
+    S.keepScroll = true; render(); return; }
+  if (t.dataset.fvlc) { const [key, f] = t.dataset.fvlc.split(':'), l = E.lines.find(x => x.key === key); if (!l) return; l[f] = t.value;
+    if (f === 'product_id' && t.value) { const p = prodById(t.value); l.name = p ? p.name : l.name; l.unit = defUnit(p); const pr = fvPriceFor(p, l.unit); if (pr != null) l.price_net = String(pr).replace('.', ','); l.vat_rate = fvVatOf(t.value);
+      if (E.lines[E.lines.length - 1] === l) E.lines.push(mtLine({ name: '', unit: 'kg', vat_rate: l.vat_rate })); }
+    if (f === 'unit' && l.product_id) { const pr = fvPriceFor(prodById(l.product_id), l.unit); if (pr != null) l.price_net = String(pr).replace('.', ','); }
     S.keepScroll = true; render(); }
 });
 document.addEventListener('change', e => {
