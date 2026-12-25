@@ -770,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-25-magazyn';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-25b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -1834,7 +1834,7 @@ const roleName = perms => {
   return (perms || []).length ? 'Własne' : 'Brak dostępu';
 };
 const PAGE_PERM = { pulpit: null, wspolne: 'finanse', dostawy: 'dostawy', kontrahenci: 'kontrahenci_view', kontrahent: 'kontrahenci_view',
-  pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'zamowienia', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse', magtow: 'uzytkownicy' };
+  pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'uzytkownicy', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse', magtow: 'uzytkownicy' };
 const ACT_PERM = { 'c-new': 'kontrahenci_edit', 'cl-link-new': 'kontrahenci_edit', 'cl-link-off': 'kontrahenci_edit', 'c-edit': 'kontrahenci_edit', 'c-del': 'kontrahenci_edit',
   'sup-entry': 'dostawy', 'sup-hist': 'dostawy', 'dv-del': 'dostawy', 'trip-backfill': 'uzytkownicy', 'stock-del': 'uzytkownicy', 'prod-del': 'uzytkownicy', 'prod-new': 'asortyment', 'prod-bulk': 'asortyment', 'cat-manage': 'asortyment', 'fuel-del': 'uzytkownicy', 'tank-edit': 'uzytkownicy', 'tank-count': 'uzytkownicy', 'tr-dismiss': 'uzytkownicy', 'tr-remove': 'uzytkownicy', 'trip-visit': 'uzytkownicy', 'mv-del': 'uzytkownicy', 'trip-del': 'uzytkownicy', 'conf-new': 'kontrahenci_edit', 'conf-del': 'kontrahenci_edit', 'verify-ok': 'magazyn', 'verify-bad': 'magazyn', 'return-ok': 'magazyn', 'return-bad': 'magazyn',
   'r-new': 'trasy', 'r-edit': 'trasy', 'r-del': 'trasy', 'r-move': 'trasy', 'r-unassign': 'trasy', 'r-assign': 'trasy',
@@ -3299,7 +3299,7 @@ async function clientSave(cancel){
   S.ord = clState(CL.st, date);
 }
 
-// ---------- SKŁADANIE ZAMÓWIEŃ (kompletacja przez magazyn) — wersja testowa ----------
+// ---------- SKŁADANIE ZAMÓWIEŃ (kompletacja przez magazyn) — na razie widzi tylko administrator ----------
 // Trasy → zamówienia z trasy → magazynier wpisuje, ile faktycznie wydał (towar ważony, nie zawsze równo z zamówieniem).
 // Zapis: items[].picked (ilość wydana), orders.picked_at / picked_by_name (skompletowane).
 const pkState = o => o.picked_at ? 'done' : (o.items || []).some(it => it.picked != null && it.picked !== '') ? 'part' : 'new';
@@ -3316,7 +3316,6 @@ async function pgPicking(arg){
   const bar = (back, title, sub) => `<header class="tb-bar">
       ${back ? `<a class="tb-back" href="${back}">‹</a>` : `<img src="${LOGO}" alt="Star Drób" class="tb-logo">`}
       <div class="tb-tt"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>
-      <span class="tb-test">WERSJA TESTOWA</span>
       <span class="tb-me">${esc(me)}</span><a class="tb-close" href="#/zamowienia" title="Zamknij i wróć do biura">✕</a></header>`;
   // 1) trasy
   if (!kind) {
@@ -5277,8 +5276,8 @@ async function pgSettings(){
       <label class="l">Adres aplikacji, z którego budowane są linki
         <input data-change="appUrl" value="${esc(CONFIG.appUrl || prefs.get('appUrl') || '')}" placeholder="np. https://pojemniki.twojafirma.pl/" ${CONFIG.appUrl ? 'disabled' : ''}></label>
       <p class="hint" style="margin-bottom:0">${CONFIG.appUrl ? 'Ustawiony w pliku (CONFIG.appUrl).' : 'Wpisz adres, pod którym aplikacja jest na stałe opublikowana. Puste pole = bieżący adres okna, który w podglądzie może być tymczasowy.'}</p></div>` : ''}
-    ${can('zamowienia') ? `<div class="panel"><h2>Składanie zamówień <span class="pill p-grey" style="vertical-align:middle">test</span></h2>
-      <p>Osobny ekran na tablet dla magazynu: wybierasz dzień i trasę, a magazynier wpisuje, ile faktycznie wydał każdemu klientowi. Wersja testowa — pokazowa.</p>
+    ${can('uzytkownicy') ? `<div class="panel"><h2>Składanie zamówień</h2>
+      <p>Osobny ekran na tablet dla magazynu: wybierasz dzień i trasę, a magazynier wpisuje, ile faktycznie wydał każdemu klientowi. Na razie widoczne tylko dla administratora.</p>
       <div class="row"><a class="btn" href="#/kompletacja" target="_blank" rel="noopener">📦 Otwórz składanie zamówień</a></div></div>` : ''}
     <div class="panel"><h2>Kopia zapasowa</h2>
       <p>Eksport zapisuje wszystkie dane jako JSON. Tego pliku użyjesz też do przeniesienia danych do Supabase (skrypt import-local.mjs).</p>
@@ -6990,6 +6989,7 @@ const MT_ACTS = {
     await db.update('mt_warehouses', w.id, { active: w.active === false }); await mtLoad(true); render(); }
 };
 for (const k of Object.keys(MT_ACTS)) ACT_PERM[k] = 'uzytkownicy';
+ACT_PERM['pk-eq'] = ACT_PERM['pk-save'] = 'uzytkownicy';   // składanie zamówień — na razie tylko administrator
 Object.assign(A, MT_ACTS);
 // lokalnie (bez Supabase) — te same funkcje co w bazie
 Object.assign(LocalRpc, {
