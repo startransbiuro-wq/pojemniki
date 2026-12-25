@@ -770,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-26d';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-26e';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -879,16 +879,19 @@ function createSupabaseAdapter(){
     kind: 'supabase', client,
     // Supabase oddaje najwyżej 1000 wierszy na zapytanie — pobieramy stronami, aż przyjdzie wszystko
     async list(t, { eq, order } = {}) {
-      const PAGE = 1000, out = [];
-      for (let from = 0; ; from += PAGE) {
-        let q = client.from(t).select(COLS[t] || '*');
+      const PAGE = 1000;
+      const page = (from, count) => {
+        let q = client.from(t).select(COLS[t] || '*', count ? { count: 'exact' } : undefined);
         for (const [k, v] of Object.entries(eq || {})) q = Array.isArray(v) ? q.in(k, v) : q.eq(k, v);
         if (order) q = q.order(order[0], { ascending: order[1] !== 'desc', nullsFirst: false });
-        q = q.order('id', { ascending: true }).range(from, from + PAGE - 1);   // stała kolejność = strony bez dziur
-        const rows = chk(await q) || [];
-        out.push(...rows);
-        if (rows.length < PAGE) break;
-      }
+        return q.order('id', { ascending: true }).range(from, from + PAGE - 1);   // stała kolejność = strony bez dziur
+      };
+      // pierwsza strona razem z liczbą wierszy, pozostałe strony równolegle (zamiast jedna po drugiej)
+      const r0 = await page(0, true); const first = chk(r0) || [];
+      if (first.length < PAGE) return first;
+      const total = r0.count || 0, rest = [];
+      for (let from = PAGE; from < total; from += PAGE) rest.push(page(from).then(chk));
+      const out = first.concat(...(await Promise.all(rest)).map(x => x || []));
       return out;
     },
     async get(t, id) { return chk(await client.from(t).select(COLS[t] || '*').eq('id', id).maybeSingle()); },
@@ -908,7 +911,27 @@ function createSupabaseAdapter(){
 
 let db; // ustawiane w boot()
 const SYNC_TABLES = ['routes','contractors','employees','trips','movements','notifications','edit_log','balance_confirmations','route_stops','settlements','stock_counts','fuel_tanks','vehicles','fuel_entries','product_categories','products','orders','day_stock','standing_orders'];
-const SYNC = { data: null, maps: null, since: null, at: 0, inc: false };
+const SYNC = { data: null, maps: null, since: null, at: 0, inc: false, triedCache: false };
+// Dane biura zapamiętane w przeglądarce (IndexedDB): po odświeżeniu strona pokazuje się od razu,
+// a z bazy dociąga tylko zmiany od ostatniego razu (zamiast ~8 MB za każdym razem).
+const SyncCache = (() => {
+  const VER = 1, MAX_AGE = 5 * 864e5; let dbp = null, timer = null;
+  const idb = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('pojemniki-cache', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } }));
+  const tx = async (mode, fn) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), q = fn(t.objectStore('kv'));
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  const save = () => { clearTimeout(timer); timer = null; const Y = SYNC; if (!Y.data || !Y.inc || !Y.since || !Auth.user) return;
+    tx('readwrite', st => st.put({ ver: VER, uid: Auth.user.id, since: Y.since, savedAt: Date.now(), data: Y.data }, 'office')).catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) save(); });
+  window.addEventListener('pagehide', () => { if (timer) save(); });
+  return {
+    async load(uid){ try { const c = await Promise.race([tx('readonly', st => st.get('office')), new Promise(r => setTimeout(() => r(null), 2000))]);
+      return c && c.ver === VER && c.uid === uid && c.since && Date.now() - c.savedAt < MAX_AGE ? c : null; } catch(e){ return null; } },
+    saveSoon(){ if (!timer) timer = setTimeout(save, 30000); },
+    saveNow: save,
+    clear(){ clearTimeout(timer); timer = null; return tx('readwrite', st => st.delete('office')).catch(() => {}); }
+  };
+})();
 let DB_DIRTY = false;   // po każdym zapisie następne odświeżenie pobiera zmiany od razu
 
 /* ---- Funkcje "kierowcy" (w Supabase to funkcje SQL o tych samych nazwach) ---- */
@@ -1422,6 +1445,11 @@ const api = {
     if (db.kind !== 'supabase') return api.allFull();
     const now = Date.now(), Y = SYNC;
     if (Y.data && !DB_DIRTY && now - Y.at < 1500) return Y.data;          // kilka renderów pod rząd — bez nowych zapytań
+    if (!Y.data && !Y.triedCache && Auth.user) {   // po odświeżeniu: dane z pamięci przeglądarki + same zmiany z bazy
+      Y.triedCache = true;
+      const c = await SyncCache.load(Auth.user.id);
+      if (c) { Y.maps = Object.fromEntries(SYNC_TABLES.map(t => [t, new Map((c.data[t] || []).map(r => [r.id, r]))])); Y.data = c.data; Y.since = c.since; Y.inc = true; Y.at = 0; }
+    }
     if (Y.data && Y.inc) {
       try {
         DB_DIRTY = false;
@@ -1440,6 +1468,7 @@ const api = {
         if (empChanged && can('linki')) await api._links(Y.maps.employees);
         Y.since = ch.now; Y.at = Date.now();
         Y.data = Object.fromEntries(SYNC_TABLES.map(t => [t, [...Y.maps[t].values()]]));
+        if (ch.now) SyncCache.saveSoon();
         return Y.data;
       } catch(e){ console.warn('staff_sync niedostępne — pełne pobieranie', e); Y.inc = false; }
     }
@@ -1450,6 +1479,7 @@ const api = {
     const data = await api.allFull();
     Y.maps = Object.fromEntries(SYNC_TABLES.map(t => [t, new Map((data[t] || []).map(r => [r.id, r]))]));
     Y.data = data; Y.since = since; Y.at = Date.now();
+    if (Y.inc) SyncCache.saveNow();
     return data;
   },
   async _links(empMap){
@@ -7881,7 +7911,7 @@ const Auth = {
     return true;
   },
   async login(email, pwd){
-    SYNC.data = null;   // nowy użytkownik = pełne pobranie danych od nowa
+    SYNC.data = null; SYNC.triedCache = false; SyncCache.clear();   // nowy użytkownik = pełne pobranie danych od nowa
     email = email.trim().toLowerCase();
     if (db.kind === 'supabase') {
       const { error } = await db.client.auth.signInWithPassword({ email, password: pwd });
@@ -7901,7 +7931,7 @@ const Auth = {
     await db.update('app_users', u.id, { last_login_at: new Date().toISOString() });
   },
   async logout(){
-    SYNC.data = null;
+    SYNC.data = null; SYNC.triedCache = true; await SyncCache.clear();
     if (db.kind === 'supabase') await db.client.auth.signOut(); else prefs.set('session', '');
     this.user = null; S.seenNotif = null; location.hash = ''; render();
   },
