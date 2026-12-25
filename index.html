@@ -770,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-26c';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-26d';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -5295,6 +5295,25 @@ async function pgMyTrip(){
   return pick + '<div id="drvhost" class="drvhost"></div>';
 }
 
+// ---- Zdjęcia z kursów: zajętość i ręczne usuwanie po miesiącach (tylko administrator) ----
+const PH = { rows: null, err: '', busy: false };
+const fBytes = b => b >= 1048576 ? (b / 1048576).toLocaleString('pl-PL', { maximumFractionDigits: 1 }) + ' MB' : Math.round(b / 1024).toLocaleString('pl-PL') + ' KB';
+const PH_MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+const phMonth = m => { const [y, mm] = m.split('-'); return `${PH_MONTHS[+mm - 1]} ${y}`; };
+function phPanel(){
+  const cur = ymd(new Date()).slice(0, 7), rows = PH.rows, tot = rows ? rows.reduce((a, r) => ({ n: a.n + +r.photos, b: a.b + +r.bytes }), { n: 0, b: 0 }) : null;
+  return `<div class="panel"><h2>Zdjęcia z kursów — miejsce w bazie</h2>
+    <p>Zdjęcia kierowców zajmują prawie całe miejsce w bazie. Tu możesz ręcznie usunąć zdjęcia z wybranego miesiąca. <b>Usuniętych zdjęć nie da się przywrócić</b> — kursy, ilości i salda zostają bez zmian, znikają tylko zdjęcia.</p>
+    ${PH.err ? `<p class="err">${esc(PH.err)}</p>` : ''}
+    ${!rows ? `<div class="row"><button class="btn" data-act="ph-load" ${PH.busy ? 'disabled' : ''}>${PH.busy ? 'Liczę…' : 'Pokaż zajętość według miesięcy'}</button></div>`
+      : rows.length ? `<div class="tw" style="max-width:620px"><table><thead><tr><th>Miesiąc</th><th class="num">Zdjęć</th><th class="num">Miejsce</th><th></th></tr></thead><tbody>
+        ${rows.map(r => `<tr><td><b>${esc(phMonth(r.month))}</b></td><td class="num">${(+r.photos).toLocaleString('pl-PL')}</td><td class="num">${fBytes(+r.bytes)}</td>
+          <td style="text-align:right">${r.month >= cur ? '<span class="small muted">bieżący miesiąc</span>' : `<button class="btn sm bad" data-act="ph-del" data-m="${r.month}" data-n="${r.photos}" ${PH.busy ? 'disabled' : ''}>Usuń zdjęcia</button>`}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td><b>Razem</b></td><td class="num"><b>${tot.n.toLocaleString('pl-PL')}</b></td><td class="num"><b>${fBytes(tot.b)}</b></td><td style="text-align:right"><button class="btn sm ghost" data-act="ph-load">↻ Przelicz</button></td></tr></tfoot></table></div>
+        <p class="hint">Zwolnione miejsce baza od razu wykorzystuje na nowe zdjęcia. Licznik rozmiaru w panelu Supabase spada dopiero po „odchudzeniu” tabeli — w Supabase → SQL Editor uruchom: <code>vacuum full public.trip_photos;</code></p>`
+      : '<p class="muted">Brak zdjęć w bazie.</p>'}</div>`;
+}
+async function phLoad(){ PH.busy = true; PH.err = ''; render(); try { PH.rows = await db.rpc('photo_months', {}); } catch(e){ PH.err = /photo_months|function/i.test(e.message) ? 'Najpierw uruchom w Supabase → SQL Editor plik migracja-zdjecia-usuwanie.sql.' : e.message; } PH.busy = false; render(); }
 async function pgSettings(){
   return `<h1>Ustawienia</h1><p class="sub">Kopia danych i przygotowanie do chmury</p>
   <div class="grid g2">
@@ -5309,6 +5328,7 @@ async function pgSettings(){
     ${can('uzytkownicy') ? `<div class="panel"><h2>Składanie zamówień</h2>
       <p>Osobny ekran na tablet dla magazynu: wybierasz dzień i trasę, a magazynier wpisuje, ile faktycznie wydał każdemu klientowi. Na razie widoczne tylko dla administratora.</p>
       <div class="row"><a class="btn" href="#/kompletacja" target="_blank" rel="noopener">📦 Otwórz składanie zamówień</a></div></div>` : ''}
+    ${can('uzytkownicy') && db.kind === 'supabase' ? phPanel() : ''}
     <div class="panel"><h2>Kopia zapasowa</h2>
       <p>Eksport zapisuje wszystkie dane jako JSON. Tego pliku użyjesz też do przeniesienia danych do Supabase (skrypt import-local.mjs).</p>
       <div class="row"><button class="btn pri" data-act="export">Eksportuj dane</button><button class="btn" data-act="import">Importuj dane</button></div></div>
@@ -7022,6 +7042,18 @@ const MT_ACTS = {
 for (const k of Object.keys(MT_ACTS)) ACT_PERM[k] = 'uzytkownicy';
 ACT_PERM['pk-eq'] = ACT_PERM['pk-save'] = 'uzytkownicy';   // składanie zamówień — na razie tylko administrator
 Object.assign(A, MT_ACTS);
+Object.assign(A, {
+  'ph-load'(){ return phLoad(); },
+  async 'ph-del'(el){
+    const m = el.dataset.m, n = +el.dataset.n;
+    if (!(await confirmBox(`Usunąć zdjęcia — ${phMonth(m)}?`, `Zostanie trwale usuniętych ${n.toLocaleString('pl-PL')} ${plPL(n, 'zdjęcie', 'zdjęcia', 'zdjęć')} z kursów z tego miesiąca. Tego nie da się cofnąć. Kursy i salda pojemników zostają bez zmian.`, 'Usuń zdjęcia'))) return;
+    PH.busy = true; render();
+    try { const k = await db.rpc('photo_delete_month', { p_month: m }); toast(`Usunięto ${(+k).toLocaleString('pl-PL')} ${plPL(+k, 'zdjęcie', 'zdjęcia', 'zdjęć')} (${phMonth(m)}).`); }
+    catch(e){ toast(e.message, 'warn'); }
+    PH.busy = false; await phLoad();
+  }
+});
+ACT_PERM['ph-load'] = ACT_PERM['ph-del'] = 'uzytkownicy';
 // lokalnie (bez Supabase) — te same funkcje co w bazie
 Object.assign(LocalRpc, {
   async mt_approve({ p_doc, p_costs }){
