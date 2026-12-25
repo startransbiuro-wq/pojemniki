@@ -502,6 +502,10 @@ tr.click:hover td{background:var(--panel2)}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .small{font-size:13px}
+.mtp td.num,.mtp th.num{white-space:nowrap}
+.mtp input:not([type=checkbox]):not([type=radio]),.mtp select{padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-weight:400;font-size:14px}
+.mtp table input,.mtp table select{padding:5px 7px;width:100%}
+.mtp input:disabled,.mtp select:disabled{background:var(--bg);color:var(--ink);opacity:1}
 .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:650;white-space:nowrap}
 .p-amber{background:var(--amber-soft);color:var(--amber)}
 .p-green{background:var(--green-soft);color:var(--green)}
@@ -766,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-22-logo-xmas8';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-25-magazyn';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -783,13 +787,14 @@ const CONFIG = {
    ===================================================================== */
 const TABLES = ['routes','contractors','employees','trips','movements','notifications','edit_log','balance_confirmations','route_stops','app_users','settlements','stock_counts','fuel_tanks','vehicles','fuel_entries','product_categories','products','orders','day_stock','standing_orders'];
 const EXTRA_TABLES = ['settlements', 'stock_counts', 'fuel_tanks', 'vehicles', 'fuel_entries', 'product_categories', 'products', 'orders', 'day_stock', 'standing_orders'];   // z migracja-opiekun.sql — bez migracji puste
+const MT_TABLES = ['mt_warehouses', 'mt_prices', 'mt_norms', 'mt_docs', 'mt_items'];   // Magazyn towarów (beta) — ładowane tylko na jego stronie
 const DATA_TABLES = TABLES.filter(t => t !== 'app_users' && !EXTRA_TABLES.includes(t));   // użytkownicy i rozliczenia ładowane osobno
 const ACTIVE_TRIP = ['oczekuje','do_poprawy','w_trasie','powrot','powrot_poprawa'];
 const ON_ROUTE = ['w_trasie','powrot','powrot_poprawa'];   // kierowca ma przypisane wizyty
 
 function createLocalAdapter(){
   const KEY = 'pojemniki.db.v1';
-  const empty = () => Object.fromEntries(TABLES.map(t => [t, []]));
+  const empty = () => Object.fromEntries([...TABLES, ...MT_TABLES].map(t => [t, []]));
   let mem = null;
   const subs = new Set();
   const emit = () => subs.forEach(f => { try { f(); } catch(e){ console.error(e); } });
@@ -1829,7 +1834,7 @@ const roleName = perms => {
   return (perms || []).length ? 'Własne' : 'Brak dostępu';
 };
 const PAGE_PERM = { pulpit: null, wspolne: 'finanse', dostawy: 'dostawy', kontrahenci: 'kontrahenci_view', kontrahent: 'kontrahenci_view',
-  pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'zamowienia', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse' };
+  pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'zamowienia', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse', magtow: 'uzytkownicy' };
 const ACT_PERM = { 'c-new': 'kontrahenci_edit', 'cl-link-new': 'kontrahenci_edit', 'cl-link-off': 'kontrahenci_edit', 'c-edit': 'kontrahenci_edit', 'c-del': 'kontrahenci_edit',
   'sup-entry': 'dostawy', 'sup-hist': 'dostawy', 'dv-del': 'dostawy', 'trip-backfill': 'uzytkownicy', 'stock-del': 'uzytkownicy', 'prod-del': 'uzytkownicy', 'prod-new': 'asortyment', 'prod-bulk': 'asortyment', 'cat-manage': 'asortyment', 'fuel-del': 'uzytkownicy', 'tank-edit': 'uzytkownicy', 'tank-count': 'uzytkownicy', 'tr-dismiss': 'uzytkownicy', 'tr-remove': 'uzytkownicy', 'trip-visit': 'uzytkownicy', 'mv-del': 'uzytkownicy', 'trip-del': 'uzytkownicy', 'conf-new': 'kontrahenci_edit', 'conf-del': 'kontrahenci_edit', 'verify-ok': 'magazyn', 'verify-bad': 'magazyn', 'return-ok': 'magazyn', 'return-bad': 'magazyn',
   'r-new': 'trasy', 'r-edit': 'trasy', 'r-del': 'trasy', 'r-move': 'trasy', 'r-unassign': 'trasy', 'r-assign': 'trasy',
@@ -2133,7 +2138,7 @@ const prefs = {
 const S = { showPal: prefs.get('showPal') === '1', data: null, ktab: 'odbiorca', kq: '', etab: 'all', seenNotif: null, draft: {} };
 const NAV_ICON = { zamowienia: 'shopping-cart', pojemniki: 'box', paliwo: 'gas-station', kontrahenci: 'users', asortyment: 'packages', trasy: 'route', kadry: 'id-badge-2', finanse: 'wallet', wspolne: 'files', uzytkownicy: 'user-cog', ustawienia: 'settings' };
 const NAV = [
-  ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['trasy', 'Trasy'],
+  ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['magtow', 'Magazyn towarów'], ['trasy', 'Trasy'],
   ['kadry', 'Kadry'], ['finanse', 'Finanse'], ['wspolne', 'Faktury wspólne'], ['uzytkownicy', 'Użytkownicy'], ['ustawienia', 'Ustawienia']
 ];
 // Zakładka „Pojemniki” — kafelki i pasek przełączania między jej sekcjami
@@ -2237,7 +2242,7 @@ async function render(){
     if (can('magazyn')) checkNotifications();
     const pending = S.data.trips.filter(t => (t.status === 'oczekuje' || t.status === 'powrot') && !(Auth.user.employee_id && t.driver_id === Auth.user.employee_id && !hasPos(S.data.employees.find(e => e.id === Auth.user.employee_id), 'magazynier'))).length;
     const pages = { pojemniki: () => pgPojemniki(pending), zamowienia: pgOrders, zamowienie: pgOrder, stale: pgStanding, stalezam: pgStandingEdit, kompletacja: pgPicking, moj: pgMyTrip, dostawy: pgDeliveries, kontrahenci: pgContractors, kontrahent: pgContractor,
-      trasy: pgRoutes, trasa: pgRoute, kadry: pgStaff, kursy: pgTrips, salda: pgDriverBalances, kierowca: pgDriverLedger, przelewy: pgTransfers, stan: pgStock, paliwo: pgFuel, asortyment: pgProducts, ustawienia: pgSettings, uzytkownicy: pgUsers, finanse: pgFinance, wspolne: pgShared };
+      trasy: pgRoutes, trasa: pgRoute, kadry: pgStaff, kursy: pgTrips, salda: pgDriverBalances, kierowca: pgDriverLedger, przelewy: pgTransfers, stan: pgStock, paliwo: pgFuel, asortyment: pgProducts, magtow: pgMagazynTow, ustawienia: pgSettings, uzytkownicy: pgUsers, finanse: pgFinance, wspolne: pgShared };
     const nav = NAV.filter(([k]) => k === 'pojemniki' ? POJ.some(([q]) => pojAllowed(q)) : can(PAGE_PERM[k]));
     let target = pages[page] ? page : null;   // #/pulpit, #/magazyn → pierwsza dostępna zakładka
     // brak strony w adresie (lub dawny #/pulpit) → pierwsza zakładka, do której użytkownik ma dostęp
@@ -6513,6 +6518,529 @@ document.addEventListener('input', e => {
   if (k === 'd-pal') S.draft.pal = e.target.value;
 });
 Object.assign(A, FIN_ACTS, SH_ACTS);
+/* =====================================================================
+   MAGAZYN TOWARÓW (beta) — tylko administrator (uprawnienie „Użytkownicy”)
+   Dokumenty: PZ (zakup), PW, RW, MM (przesunięcie), ROZ (rozbiór). Stany liczone z zatwierdzonych dokumentów,
+   wycena: średnia ważona na magazynie; rozbiór — koszt surowca rozdzielany według wartości elementów w cenach ewidencyjnych.
+   ===================================================================== */
+const MT_KINDS = { PZ: 'Przyjęcie z zakupu', PW: 'Przyjęcie wewnętrzne', RW: 'Rozchód wewnętrzny', MM: 'Przesunięcie MM', ROZ: 'Rozbiór' };
+const MT_KHINT = { PZ: 'towar z faktury zakupu', PW: 'np. bilans otwarcia, nadwyżka', RW: 'np. strata, zużycie własne', MM: 'między magazynami', ROZ: 'tuszka → elementy' };
+const MT_TONE = { PZ: 'p-green', PW: 'p-green', RW: 'p-red', MM: 'p-blue', ROZ: 'p-amber' };
+const MT_VAT = ['5', '8', '23', '0', 'zw'];
+const MT = { d: null, user: null, tab: prefs.get('mtTab') || 'stany', wh: '', q: '', zero: false, kind: '', month: '', dq: '', ed: null, card: null };
+const mtOk = () => can('uzytkownicy');
+const mtProd = id => (S.data.products || []).find(p => p.id === id);
+const mtPName = id => { const p = mtProd(id); return p ? p.name : '(usunięty produkt)'; };
+const mtUnit = id => { const p = mtProd(id); return p ? p.unit : 'kg'; };
+const mtWName = id => { const w = MT.d && MT.d.wh.find(x => x.id === id); return w ? w.name : '—'; };
+const mtN = v => { const n = parseFloat(String(v ?? '').replace(',', '.').replace(/\s/g, '')); return isFinite(n) ? n : 0; };
+const mtR = (v, d = 3) => Math.round((+v || 0) * 10 ** d) / 10 ** d;
+const mtQ = (v, unit) => (+v || 0).toLocaleString('pl-PL', { minimumFractionDigits: 0, maximumFractionDigits: unit === 'szt' ? 0 : 3 }) + ' ' + (unit || 'kg');
+const fPrice4 = v => (+v || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + ' zł';
+const mtPct = v => (+v || 0).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+const mtWhs = () => MT.d.wh.filter(w => w.active !== false);
+
+async function mtLoad(force){
+  if (MT.user !== (Auth.user && Auth.user.id)) { MT.d = null; MT.ed = null; MT.card = null; MT.user = Auth.user && Auth.user.id; }
+  if (MT.d && !force) return MT.d;
+  const [wh, prices, norms, docs, items] = await Promise.all(['mt_warehouses', 'mt_prices', 'mt_norms', 'mt_docs', 'mt_items'].map(t => db.list(t)));
+  MT.d = { wh: wh.sort((a, b) => (a.position || 0) - (b.position || 0) || a.name.localeCompare(b.name, 'pl')), prices, norms, docs, items };
+  if (db.kind === 'local' && !wh.length) { await db.insert('mt_warehouses', { name: 'Magazyn główny', code: 'MG', position: 1, active: true }); return mtLoad(true); }
+  return MT.d;
+}
+const mtPrice = pid => { const r = MT.d.prices.find(x => x.product_id === pid); return r && r.sale_price != null && r.sale_price !== '' ? +r.sale_price : null; };
+
+// stany: klucz produkt|magazyn → { qty, val } — tylko zatwierdzone dokumenty (anulowane i robocze się nie liczą)
+function mtLedger(excludeDoc){
+  const ok = new Set(MT.d.docs.filter(x => x.status === 'zatwierdzony' && x.id !== excludeDoc).map(x => x.id));
+  const st = new Map();
+  for (const i of MT.d.items) {
+    if (!ok.has(i.doc_id)) continue;
+    const k = i.product_id + '|' + i.warehouse_id, s = st.get(k) || { qty: 0, val: 0 }, q = i.dir * (+i.qty || 0);
+    s.qty += q; s.val += q * (+i.cost || 0); st.set(k, s);
+  }
+  return st;
+}
+// ostatni znany koszt produktu (gdy na magazynie nic nie ma, a trzeba coś wycenić)
+function mtLastCost(pid){
+  const docs = new Map(MT.d.docs.filter(x => x.status === 'zatwierdzony').map(x => [x.id, x]));
+  let best = null;
+  for (const i of MT.d.items) { const d = docs.get(i.doc_id); if (!d || i.product_id !== pid || i.dir !== 1 || i.cost == null) continue;
+    const at = (d.doc_date || '') + (d.approved_at || ''); if (!best || at > best.at) best = { at, cost: +i.cost }; }
+  return best ? best.cost : 0;
+}
+function mtAvg(st, pid, wid){ const s = st.get(pid + '|' + wid); return s && s.qty > 0.0005 && s.val > 0 ? s.val / s.qty : mtLastCost(pid); }
+const mtQty = (st, pid, wid) => { const s = st.get(pid + '|' + wid); return s ? s.qty : 0; };
+
+// rozdział kosztu rozbioru: według wartości (ilość × cena ewidencyjna); bez cen — według masy
+function mtAlloc(total, lines){
+  const ls = lines.filter(l => l.product_id && mtN(l.qty) > 0);
+  const vals = ls.map(l => mtN(l.qty) * (mtPrice(l.product_id) || 0));
+  const sumV = vals.reduce((a, b) => a + b, 0), sumQ = ls.reduce((a, l) => a + mtN(l.qty), 0);
+  const missing = ls.filter(l => !mtPrice(l.product_id)).map(l => mtPName(l.product_id));
+  const byWeight = !!missing.length || sumV <= 0;
+  const out = new Map();
+  ls.forEach((l, i) => { const share = byWeight ? (sumQ ? mtN(l.qty) / sumQ : 0) : vals[i] / sumV; const c = total * share;
+    out.set(l.key, { share, cost: c, unit: mtN(l.qty) ? c / mtN(l.qty) : 0, value: vals[i] }); });
+  return { out, byWeight, missing, sumV, sumQ };
+}
+const mtDocValue = d => MT.d.items.filter(i => i.doc_id === d.id && (d.kind === 'MM' || d.kind === 'ROZ' ? i.dir === 1 : true))
+  .reduce((s, i) => s + (+i.qty || 0) * (d.kind === 'PZ' && d.status === 'roboczy' ? +i.price_net || 0 : +(i.cost ?? i.price_net) || 0), 0);
+
+function mtProdOptions(sel, filter){
+  const cats = (S.data.product_categories || []).slice().sort((a, b) => (a.position || 0) - (b.position || 0));
+  const ps = (S.data.products || []).filter(p => (p.active !== false || p.id === sel) && (!filter || filter(p))).sort((a, b) => (a.position || 0) - (b.position || 0) || a.name.localeCompare(b.name, 'pl'));
+  const grp = (label, list) => list.length ? `<optgroup label="${esc(label)}">${list.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)} (${p.unit})</option>`).join('')}</optgroup>` : '';
+  return `<option value="">— wybierz produkt —</option>${cats.map(c => grp(c.name, ps.filter(p => p.category_id === c.id))).join('')}${grp('Bez kategorii', ps.filter(p => !cats.some(c => c.id === p.category_id)))}`;
+}
+const mtWhOptions = (sel, empty) => `${empty ? `<option value="">${empty}</option>` : ''}${mtWhs().map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}`;
+
+async function pgMagazynTow(){
+  if (!mtOk()) return pgNoAccess();
+  try { await mtLoad(); }
+  catch(e){ return `<div class="head"><div><h1>Magazyn towarów</h1></div></div><div class="panel"><p><b>Nie udało się wczytać danych.</b> ${esc(e.message)}</p><p class="small muted">Jeśli to pierwsze uruchomienie, uruchom w Supabase → SQL Editor plik <b>migracja-magazyn.sql</b>.</p></div>`; }
+  if (MT.ed) return `<div class="mtp">${mtEditor()}</div>`;
+  if (MT.card) return `<div class="mtp">${mtCard()}</div>`;
+  const tabs = [['stany', 'Stany magazynowe'], ['dok', 'Dokumenty'], ['normy', 'Normy rozbioru'], ['ceny', 'Ceny ewidencyjne'], ['mag', 'Magazyny']];
+  const drafts = MT.d.docs.filter(d => d.status === 'roboczy').length;
+  const body = { stany: mtStock, dok: mtDocs, normy: mtNorms, ceny: mtPrices, mag: mtWarehouses }[MT.tab] || mtStock;
+  return `<div class="mtp"><div class="head"><div><h1>Magazyn towarów <span class="pill p-amber" style="vertical-align:middle;font-size:11px">wersja robocza · widzi tylko administrator</span></h1>
+      <p class="sub">Zakupy, rozbiór, przesunięcia i stany towaru</p></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${['PZ', 'ROZ', 'MM', 'PW', 'RW'].map(k => `<button class="btn ${k === 'PZ' || k === 'ROZ' ? 'pri' : ''}" data-act="mt-new" data-k="${k}" title="${esc(MT_KHINT[k])}">+ ${k === 'ROZ' ? 'Rozbiór' : k + ' · ' + MT_KINDS[k]}</button>`).join('')}</div></div>
+  <div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button class="chip ${MT.tab === k ? 'on' : ''}" data-act="mt-tab" data-k="${k}">${l}${k === 'dok' && drafts ? ` <span class="badge">${drafts}</span>` : ''}</button>`).join('')}
+    <button class="btn sm ghost" data-act="mt-reload" style="margin-left:auto" title="Pobierz dane ponownie">↻ Odśwież</button></div>
+  ${body()}</div>`;
+}
+
+// ---- stany ----
+function mtStock(){
+  const st = mtLedger(), whs = mtWhs(), one = MT.wh ? [MT.d.wh.find(w => w.id === MT.wh)].filter(Boolean) : whs;
+  const q = MT.q.trim().toLowerCase();
+  const used = new Set(MT.d.items.map(i => i.product_id));
+  const cats = new Map((S.data.product_categories || []).map(c => [c.id, c]));
+  const ps = (S.data.products || []).filter(p => (MT.zero ? p.active !== false || used.has(p.id) : used.has(p.id)) && (!q || p.name.toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)))
+    .sort((a, b) => ((cats.get(a.category_id) || {}).position || 0) - ((cats.get(b.category_id) || {}).position || 0) || (a.position || 0) - (b.position || 0) || a.name.localeCompare(b.name, 'pl'));
+  let tot = 0;
+  const rows = ps.map(p => {
+    const per = one.map(w => { const s = st.get(p.id + '|' + w.id) || { qty: 0, val: 0 }; return s; });
+    const qty = per.reduce((a, s) => a + s.qty, 0), val = per.reduce((a, s) => a + s.val, 0);
+    if (!MT.zero && Math.abs(qty) < 0.0005) return '';
+    tot += val;
+    return `<tr data-act="mt-card" data-id="${p.id}" style="cursor:pointer">
+      <td><b>${esc(p.name)}</b>${p.code ? ` <span class="small muted">${esc(p.code)}</span>` : ''}</td>
+      <td class="small muted">${esc((cats.get(p.category_id) || {}).name || '–')}</td>
+      ${!MT.wh && whs.length > 1 ? per.map(s => `<td class="num" style="${s.qty < -0.0005 ? 'color:var(--red);font-weight:700' : ''}">${Math.abs(s.qty) < 0.0005 ? '<span class="muted">–</span>' : mtQ(s.qty, p.unit)}</td>`).join('') : ''}
+      <td class="num" style="${qty < -0.0005 ? 'color:var(--red)' : ''}"><b>${mtQ(qty, p.unit)}</b></td>
+      <td class="num">${qty > 0.0005 ? fPrice4(val / qty) + '/' + p.unit : '–'}</td>
+      <td class="num">${fMoney(val)}</td></tr>`; }).join('');
+  return `<div class="row" style="gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+    <select data-change="mt-wh" style="width:auto">${mtWhOptions(MT.wh, 'Wszystkie magazyny')}</select>
+    <input data-input="mt-q" value="${esc(MT.q)}" placeholder="Szukaj produktu…" style="flex:1;min-width:180px">
+    <label class="row small" style="gap:6px;cursor:pointer"><input type="checkbox" data-change="mt-zero" ${MT.zero ? 'checked' : ''}> pokaż też zerowe</label></div>
+  ${rows ? `<div class="tw"><table><thead><tr><th>Produkt</th><th>Kategoria</th>${!MT.wh && whs.length > 1 ? whs.map(w => `<th class="num">${esc(w.name)}</th>`).join('') : ''}<th class="num">Stan${MT.wh ? '' : ' razem'}</th><th class="num">Śr. koszt</th><th class="num">Wartość</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td colspan="${2 + (!MT.wh && whs.length > 1 ? whs.length : 0) + 2}"><b>Wartość magazynu</b> <span class="small muted">(w cenach zakupu / kosztach rozbioru, netto)</span></td><td class="num"><b>${fMoney(tot)}</b></td></tr></tfoot></table></div>
+    <p class="small muted" style="margin-top:8px">Kliknij produkt, żeby zobaczyć jego kartotekę (wszystkie przyjęcia i wydania).</p>`
+    : `<div class="panel empty" style="text-align:center">${MT.d.items.length ? 'Brak towaru spełniającego filtr.' : 'Magazyn jest pusty. Zacznij od <b>+ PZ</b> (przyjęcie towaru z faktury zakupu) albo <b>+ PW</b> (bilans otwarcia — towar, który już leży na magazynie).'}</div>`}`;
+}
+
+// ---- kartoteka produktu ----
+function mtCard(){
+  const { pid } = MT.card, p = mtProd(pid) || { name: '?', unit: 'kg' };
+  const docs = new Map(MT.d.docs.filter(d => d.status === 'zatwierdzony').map(d => [d.id, d]));
+  const its = MT.d.items.filter(i => i.product_id === pid && docs.has(i.doc_id) && (!MT.wh || i.warehouse_id === MT.wh))
+    .map(i => ({ ...i, d: docs.get(i.doc_id) })).sort((a, b) => (a.d.doc_date + (a.d.approved_at || '')).localeCompare(b.d.doc_date + (b.d.approved_at || '')) || a.dir - b.dir);
+  let run = 0;
+  const rows = its.map(i => { run += i.dir * (+i.qty || 0);
+    return `<tr data-act="mt-open" data-id="${i.doc_id}" style="cursor:pointer"><td style="white-space:nowrap">${esc(i.d.doc_date)}</td><td><span class="pill ${MT_TONE[i.d.kind]}">${i.d.kind}</span> <b>${esc(i.d.number || '')}</b></td>
+      <td class="small">${esc(mtWName(i.warehouse_id))}</td><td class="small muted">${esc(mtDocWho(i.d))}</td>
+      <td class="num" style="color:var(--green)">${i.dir > 0 ? mtQ(i.qty, p.unit) : ''}</td><td class="num" style="color:var(--red)">${i.dir < 0 ? mtQ(i.qty, p.unit) : ''}</td>
+      <td class="num"><b>${mtQ(run, p.unit)}</b></td><td class="num">${i.cost != null ? fPrice4(i.cost) : '–'}</td></tr>`; }).reverse().join('');
+  return `<div class="head"><div><button class="btn sm ghost" data-act="mt-back">← Stany magazynowe</button><h1 style="margin-top:6px">${esc(p.name)}</h1><p class="sub">Kartoteka · ${MT.wh ? esc(mtWName(MT.wh)) : 'wszystkie magazyny'} · stan ${mtQ(run, p.unit)}</p></div>
+    <select data-change="mt-wh" style="width:auto">${mtWhOptions(MT.wh, 'Wszystkie magazyny')}</select></div>
+  ${rows ? `<div class="tw"><table><thead><tr><th>Data</th><th>Dokument</th><th>Magazyn</th><th>Kontrahent / opis</th><th class="num">Przychód</th><th class="num">Rozchód</th><th class="num">Stan po</th><th class="num">Koszt / ${p.unit}</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : '<div class="panel empty">Brak ruchów tego produktu.</div>'}`;
+}
+const mtDocWho = d => d.kind === 'PZ' ? [d.supplier_name || (S.data.contractors.find(c => c.id === d.contractor_id) || {}).name, d.supplier_doc].filter(Boolean).join(' · ')
+  : d.kind === 'MM' ? `${mtWName(d.warehouse_id)} → ${mtWName(d.warehouse_to_id)}` : d.kind === 'ROZ' ? ((MT.d.norms.find(n => n.id === d.norm_id) || {}).name || 'Rozbiór') : (d.note || '');
+
+// ---- lista dokumentów ----
+function mtDocs(){
+  const q = MT.dq.trim().toLowerCase();
+  const list = MT.d.docs.filter(d => (!MT.kind || d.kind === MT.kind) && (!MT.month || (d.doc_date || '').startsWith(MT.month))
+      && (!q || [d.number, d.supplier_name, d.supplier_doc, d.note, mtDocWho(d)].some(x => (x || '').toLowerCase().includes(q))))
+    .sort((a, b) => (a.status === 'roboczy' ? 0 : 1) - (b.status === 'roboczy' ? 0 : 1) || (b.doc_date || '').localeCompare(a.doc_date || '') || (b.seq || 0) - (a.seq || 0));
+  const stP = s => s === 'roboczy' ? '<span class="pill p-amber">roboczy</span>' : s === 'anulowany' ? '<span class="pill p-grey">anulowany</span>' : '<span class="pill p-green">zatwierdzony</span>';
+  return `<div class="row" style="gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+    ${[['', 'Wszystkie'], ...Object.keys(MT_KINDS).map(k => [k, k === 'ROZ' ? 'Rozbiór' : k])].map(([k, l]) => `<button class="chip ${MT.kind === k ? 'on' : ''}" data-act="mt-kind" data-k="${k}">${l}</button>`).join('')}
+    <input type="month" data-change="mt-month" value="${esc(MT.month)}" style="width:auto" title="Miesiąc">${MT.month ? '<button class="btn sm ghost" data-act="mt-month-x">✕</button>' : ''}
+    <input data-input="mt-dq" value="${esc(MT.dq)}" placeholder="Szukaj: numer, dostawca, faktura…" style="flex:1;min-width:180px"></div>
+  ${list.length ? `<div class="tw"><table><thead><tr><th>Numer</th><th>Data</th><th>Magazyn</th><th>Kontrahent / opis</th><th class="num">Wartość netto</th><th>Status</th></tr></thead><tbody>
+    ${list.map(d => `<tr data-act="mt-open" data-id="${d.id}" style="cursor:pointer;${d.status === 'anulowany' ? 'opacity:.55' : ''}">
+      <td style="white-space:nowrap"><span class="pill ${MT_TONE[d.kind]}">${d.kind}</span> <b>${esc(d.number || '(bez numeru)')}</b></td><td style="white-space:nowrap">${esc(d.doc_date || '')}</td>
+      <td class="small">${esc(d.kind === 'MM' ? mtWName(d.warehouse_id) + ' → ' + mtWName(d.warehouse_to_id) : mtWName(d.warehouse_id))}</td>
+      <td class="small">${esc(d.kind === 'MM' ? (d.note || '') : mtDocWho(d))}</td><td class="num">${fMoney(mtDocValue(d))}</td><td>${stP(d.status)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="panel empty" style="text-align:center">Brak dokumentów.</div>'}`;
+}
+
+// ---- edytor dokumentu ----
+let mtKey = 0;
+const mtLine = (o = {}) => ({ key: 'l' + (++mtKey), product_id: '', qty: '', price_net: '', vat_rate: '5', ...o });
+function mtNewDoc(kind){
+  const w = mtWhs()[0];
+  MT.ed = { doc: { kind, doc_date: ymd(new Date()), warehouse_id: MT.wh || (w && w.id) || '', warehouse_to_id: '', status: 'roboczy', note: '', supplier_name: '', contractor_id: '', supplier_doc: '', supplier_doc_date: '', due_date: '', norm_id: '' },
+    src: { product_id: '', qty: '' }, lines: [mtLine(), mtLine(), mtLine()] };
+  MT.card = null; window.scrollTo(0, 0); render();
+}
+function mtOpenDoc(id){
+  const d = MT.d.docs.find(x => x.id === id); if (!d) return;
+  const its = MT.d.items.filter(i => i.doc_id === id).sort((a, b) => a.line - b.line);
+  const ed = { doc: { ...d }, src: { product_id: '', qty: '' }, lines: [] };
+  if (d.kind === 'ROZ') { const s = its.find(i => i.dir === -1); if (s) ed.src = { product_id: s.product_id, qty: String(s.qty), id: s.id, cost: s.cost }; ed.lines = its.filter(i => i.dir === 1).map(i => mtLine({ product_id: i.product_id, qty: String(i.qty), cost: i.cost })); }
+  else if (d.kind === 'MM') ed.lines = its.filter(i => i.dir === -1).map(i => mtLine({ product_id: i.product_id, qty: String(i.qty), cost: i.cost }));
+  else ed.lines = its.map(i => mtLine({ product_id: i.product_id, qty: String(i.qty), price_net: i.price_net != null ? String(i.price_net) : '', vat_rate: i.vat_rate || '5', cost: i.cost }));
+  if (d.status === 'roboczy') ed.lines.push(mtLine());
+  MT.ed = ed; window.scrollTo(0, 0); render();
+}
+function mtEditor(){
+  const E = MT.ed, d = E.doc, ro = d.status !== 'roboczy', k = d.kind;
+  const dis = ro ? 'disabled' : '';
+  const sups = (S.data.contractors || []).filter(c => c.type === 'dostawca').sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  const st = mtLedger(d.id);
+  const hdr = `<div class="panel" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:14px;margin-bottom:12px">
+    <label class="l small">Data dokumentu<input type="date" data-mt="doc_date" value="${esc(d.doc_date || '')}" ${dis}></label>
+    <label class="l small">${k === 'MM' ? 'Z magazynu' : 'Magazyn'}<select data-mtc="warehouse_id" ${dis}>${mtWhOptions(d.warehouse_id)}</select></label>
+    ${k === 'MM' ? `<label class="l small">Na magazyn<select data-mtc="warehouse_to_id" ${dis}>${mtWhOptions(d.warehouse_to_id, '— wybierz —')}</select></label>` : ''}
+    ${k === 'PZ' ? `<label class="l small">Dostawca<select data-mtc="contractor_id" ${dis}><option value="">— inny (wpisz niżej) —</option>${sups.map(c => `<option value="${c.id}" ${c.id === d.contractor_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+      ${!d.contractor_id ? `<label class="l small">Nazwa dostawcy<input data-mt="supplier_name" value="${esc(d.supplier_name || '')}" ${dis}></label>` : ''}
+      <label class="l small">Nr faktury zakupu<input data-mt="supplier_doc" value="${esc(d.supplier_doc || '')}" ${dis} placeholder="np. FV/123/2026"></label>
+      <label class="l small">Data faktury<input type="date" data-mt="supplier_doc_date" value="${esc(d.supplier_doc_date || '')}" ${dis}></label>
+      <label class="l small">Termin płatności<input type="date" data-mt="due_date" value="${esc(d.due_date || '')}" ${dis}></label>` : ''}
+    ${k === 'ROZ' ? `<label class="l small">Norma rozbioru<select data-mtc="norm_id" ${dis}><option value="">— bez normy —</option>${MT.d.norms.filter(n => n.active !== false || n.id === d.norm_id).map(n => `<option value="${n.id}" ${n.id === d.norm_id ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label>` : ''}
+    <label class="l small" style="grid-column:1/-1">Uwagi<input data-mt="note" value="${esc(d.note || '')}" ${dis} placeholder="${k === 'RW' ? 'np. strata — przeterminowane' : ''}"></label></div>`;
+  let body = '';
+  if (k === 'ROZ') {
+    const u = E.src.product_id ? mtUnit(E.src.product_id) : 'kg', have = E.src.product_id ? mtQty(st, E.src.product_id, d.warehouse_id) : 0;
+    body = `<div class="panel" style="padding:14px;margin-bottom:12px"><h3 style="margin:0 0 8px">Surowiec (rozchód)</h3>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <label class="l small" style="flex:2;min-width:220px">Produkt rozbierany<select data-mtc="src.product_id" ${dis}>${mtProdOptions(E.src.product_id)}</select></label>
+        <label class="l small" style="flex:1;min-width:120px">Ilość (${u})<input data-mts="qty" inputmode="decimal" value="${esc(E.src.qty)}" ${dis}></label>
+        ${!ro ? `<button type="button" class="btn" data-act="mt-fill" ${d.norm_id ? '' : 'disabled title="Wybierz normę rozbioru"'}>Wypełnij wg normy</button>` : ''}</div>
+      ${E.src.product_id && !ro ? `<p class="small muted" style="margin:8px 0 0">Na magazynie: <b>${mtQ(have, u)}</b> · średni koszt <b>${fPrice4(mtAvg(st, E.src.product_id, d.warehouse_id))}/${u}</b></p>` : ''}</div>
+      <div class="panel" style="padding:14px"><h3 style="margin:0 0 8px">Elementy (przychód) — wpisz rzeczywiste wagi</h3><div id="mt-roz">${mtRozTable()}</div></div>`;
+  } else {
+    const priced = k === 'PZ' || k === 'PW';
+    body = `<div class="tw"><table class="mt-lines"><thead><tr><th style="width:34px">#</th><th>Produkt</th><th class="num" style="width:120px">Ilość</th>${!ro && k !== 'PZ' && k !== 'PW' ? '<th class="num">Na magazynie</th>' : ''}
+      ${k === 'PZ' ? '<th class="num" style="width:120px">Cena netto</th><th style="width:80px">VAT</th><th class="num">Wartość netto</th><th class="num">Brutto</th>' : k === 'PW' ? '<th class="num" style="width:120px">Cena (koszt)</th><th class="num">Wartość</th>' : ro ? '<th class="num">Koszt</th><th class="num">Wartość</th>' : ''}<th style="width:34px"></th></tr></thead>
+      <tbody>${E.lines.map((l, i) => { const u = l.product_id ? mtUnit(l.product_id) : '';
+        return `<tr><td class="muted">${i + 1}</td><td><select data-mlc="${l.key}:product_id" ${dis} style="min-width:220px">${mtProdOptions(l.product_id)}</select></td>
+        <td><div class="row" style="gap:4px;flex-wrap:nowrap"><input data-ml="${l.key}:qty" inputmode="decimal" value="${esc(l.qty)}" ${dis} style="text-align:right;min-width:90px"><span class="small muted">${u}</span></div></td>
+        ${!ro && !priced ? `<td class="num small">${l.product_id ? mtQ(mtQty(st, l.product_id, d.warehouse_id), u) : ''}</td>` : ''}
+        ${priced ? `<td><input data-ml="${l.key}:price_net" inputmode="decimal" value="${esc(l.price_net)}" ${dis} style="text-align:right" placeholder="zł/${u || 'j.m.'}"></td>` : ''}
+        ${k === 'PZ' ? `<td><select data-mlc="${l.key}:vat_rate" ${dis}>${MT_VAT.map(v => `<option ${String(l.vat_rate) === v ? 'selected' : ''} value="${v}">${v === 'zw' ? 'zw' : v + '%'}</option>`).join('')}</select></td>` : ''}
+        ${priced ? `<td class="num" data-mtv="${l.key}"></td>` : ''}${k === 'PZ' ? `<td class="num" data-mtg="${l.key}"></td>` : ''}
+        ${ro && !priced ? `<td class="num">${l.cost != null ? fPrice4(l.cost) : '–'}</td><td class="num">${fMoney(mtN(l.qty) * (+l.cost || 0))}</td>` : ''}
+        <td>${!ro ? `<button type="button" class="btn sm ghost" data-act="mt-lrm" data-k="${l.key}" title="Usuń wiersz">✕</button>` : ''}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td></td><td>${!ro ? '<button type="button" class="btn sm" data-act="mt-ladd">+ Dodaj pozycję</button>' : ''}</td><td colspan="9" class="num" id="mt-tot"></td></tr></tfoot></table></div>`;
+  }
+  const who = ro ? `<p class="small muted" style="margin-top:10px">${d.approved_at ? `Zatwierdził: ${esc(d.approved_by_name || '?')}, ${new Date(d.approved_at).toLocaleString('pl-PL')}` : ''}${d.cancelled_at ? ` · Anulował: ${esc(d.cancelled_by_name || '?')}, ${new Date(d.cancelled_at).toLocaleString('pl-PL')}` : ''}</p>` : '';
+  const html = `<div class="head"><div><button class="btn sm ghost" data-act="mt-close">← ${d.status === 'roboczy' ? 'Zamknij (zapisz wcześniej)' : 'Wróć'}</button>
+      <h1 style="margin-top:6px"><span class="pill ${MT_TONE[k]}" style="font-size:14px;vertical-align:middle">${k}</span> ${esc(d.number || 'Nowy dokument')} <span class="small muted" style="font-weight:400">${MT_KINDS[k]}</span></h1>
+      <p class="sub">${d.status === 'roboczy' ? (d.id ? 'Dokument roboczy — nie zmienia jeszcze stanów' : 'Nowy dokument — nie zmienia stanów, dopóki go nie zatwierdzisz') : d.status === 'anulowany' ? '<b style="color:var(--red)">Anulowany</b> — nie wpływa na stany' : 'Zatwierdzony — stany zostały zmienione'}</p></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${d.status === 'roboczy' ? `${d.id ? '<button class="btn ghost" data-act="mt-del" style="color:var(--red)">Usuń szkic</button>' : ''}<button class="btn" data-act="mt-save">Zapisz szkic</button><button class="btn pri" data-act="mt-approve">✓ Zatwierdź</button>`
+      : `<button class="btn" data-act="mt-print">🖨 Drukuj</button>${d.status === 'zatwierdzony' ? '<button class="btn ghost" data-act="mt-cancel" style="color:var(--red)">Anuluj dokument</button>' : ''}`}</div></div>
+  ${hdr}${body}${who}`;
+  setTimeout(mtCalcDom, 0);
+  return html;
+}
+// wiersze rozbioru (odświeżane bez przerysowania całej strony)
+function mtRozTable(){
+  const E = MT.ed, d = E.doc, ro = d.status !== 'roboczy', dis = ro ? 'disabled' : '';
+  const st = mtLedger(d.id), srcQ = mtN(E.src.qty);
+  const unitCost = ro && E.src.cost != null ? +E.src.cost : E.src.product_id ? mtAvg(st, E.src.product_id, d.warehouse_id) : 0;
+  const total = srcQ * unitCost, al = mtAlloc(total, E.lines);
+  const norm = MT.d.norms.find(n => n.id === d.norm_id), pctOf = pid => { const it = norm && (norm.items || []).find(x => x.product_id === pid); return it ? +it.pct : null; };
+  const outQ = E.lines.reduce((a, l) => a + (l.product_id ? mtN(l.qty) : 0), 0), loss = srcQ - outQ;
+  return `<div class="tw"><table><thead><tr><th>Element</th><th class="num" style="width:120px">Waga</th><th class="num">Uzysk</th><th class="num">Norma</th><th class="num">Cena ewid.</th><th class="num">Wartość wg cen</th><th class="num">Udział</th><th class="num">Koszt / j.m.</th><th class="num">Koszt razem</th><th></th></tr></thead><tbody>
+    ${E.lines.map(l => { const a = al.out.get(l.key), y = srcQ && l.product_id ? mtN(l.qty) / srcQ * 100 : null, n = l.product_id ? pctOf(l.product_id) : null, pr = l.product_id ? mtPrice(l.product_id) : null, u = l.product_id ? mtUnit(l.product_id) : '';
+      const dev = y != null && n != null && mtN(l.qty) ? y - n : null;
+      return `<tr><td><select data-mlc="${l.key}:product_id" ${dis} style="min-width:200px">${mtProdOptions(l.product_id)}</select></td>
+      <td><div class="row" style="gap:4px;flex-wrap:nowrap"><input data-ml="${l.key}:qty" inputmode="decimal" value="${esc(l.qty)}" ${dis} style="text-align:right;min-width:90px"><span class="small muted">${u}</span></div></td>
+      <td class="num">${y != null && mtN(l.qty) ? mtPct(y) : '–'}</td>
+      <td class="num small">${n != null ? mtPct(n) + (dev != null && Math.abs(dev) >= 1 ? ` <span style="color:${dev < 0 ? 'var(--red)' : 'var(--green)'}">(${dev > 0 ? '+' : ''}${dev.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })})</span>` : '') : '–'}</td>
+      <td class="num small">${pr != null ? fPrice4(pr) : l.product_id ? '<span style="color:var(--red)">brak</span>' : ''}</td>
+      <td class="num small">${a && pr ? fMoney(a.value) : '–'}</td><td class="num small">${a ? mtPct((a.share * 100)) : '–'}</td>
+      <td class="num"><b>${a ? fPrice4(ro && l.cost != null ? l.cost : a.unit) : '–'}</b></td><td class="num">${a ? fMoney(ro && l.cost != null ? l.cost * mtN(l.qty) : a.cost) : '–'}</td>
+      <td>${!ro ? `<button type="button" class="btn sm ghost" data-act="mt-lrm" data-k="${l.key}">✕</button>` : ''}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td>${!ro ? '<button type="button" class="btn sm" data-act="mt-ladd">+ Dodaj element</button>' : ''}</td><td class="num"><b>${mtQ(outQ, 'kg')}</b></td><td class="num"><b>${srcQ ? mtPct((outQ / srcQ * 100)) : '–'}</b></td><td colspan="5"></td><td class="num"><b>${fMoney(total)}</b></td><td></td></tr></tfoot></table></div>
+  <div class="stats" style="margin:12px 0 0">
+    <div class="stat"><b>${mtQ(srcQ, 'kg')}</b><span>surowiec · ${fPrice4(unitCost)}/kg</span></div>
+    <div class="stat"><b>${mtQ(outQ, 'kg')}</b><span>elementy razem</span></div>
+    <div class="stat"><b style="color:${loss < -0.0005 ? 'var(--red)' : 'inherit'}">${mtQ(loss, 'kg')}</b><span>${loss < -0.0005 ? 'elementów więcej niż surowca!' : 'ubytek' + (srcQ ? ' · ' + mtPct((loss / srcQ * 100)) : '')}</span></div>
+    <div class="stat"><b>${fMoney(total)}</b><span>koszt surowca rozdzielony na elementy</span></div></div>
+  ${al.byWeight && E.lines.some(l => l.product_id && mtN(l.qty)) ? `<p class="small" style="color:var(--amber);margin:8px 0 0">⚠ ${al.missing.length ? `Brak ceny ewidencyjnej: <b>${esc(al.missing.join(', '))}</b>. ` : ''}Koszt rozdzielono według wagi. Uzupełnij ceny w zakładce „Ceny ewidencyjne”, żeby rozdzielić go według wartości.</p>` : ''}`;
+}
+function mtCalcDom(){
+  const E = MT.ed; if (!E) return;
+  if (E.doc.kind === 'ROZ') { const box = $('#mt-roz'); if (box && document.activeElement && box.contains(document.activeElement)) { const a = document.activeElement, key = a.dataset.ml, pos = a.selectionStart; box.innerHTML = mtRozTable(); const n = box.querySelector(`[data-ml="${key}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch(e){} } } else if (box) box.innerHTML = mtRozTable(); return; }
+  let net = 0, vat = 0, qty = {};
+  for (const l of E.lines) {
+    const v = mtN(l.qty) * mtN(l.price_net), r = l.vat_rate === 'zw' ? 0 : mtN(l.vat_rate) / 100;
+    net += v; vat += v * r; if (l.product_id) { const u = mtUnit(l.product_id); qty[u] = (qty[u] || 0) + mtN(l.qty); }
+    const c = document.querySelector(`[data-mtv="${l.key}"]`); if (c) c.textContent = v ? fMoney(v) : '';
+    const g = document.querySelector(`[data-mtg="${l.key}"]`); if (g) g.textContent = v ? fMoney(v * (1 + r)) : '';
+  }
+  const t = $('#mt-tot'); if (!t) return;
+  const qs = Object.entries(qty).map(([u, q]) => mtQ(q, u)).join(' + ');
+  t.innerHTML = E.doc.kind === 'PZ' ? `${qs ? qs + ' · ' : ''}netto <b>${fMoney(net)}</b> · VAT ${fMoney(vat)} · brutto <b>${fMoney(net + vat)}</b>` : E.doc.kind === 'PW' ? `${qs}${net ? ' · wartość <b>' + fMoney(net) + '</b>' : ''}` : qs;
+}
+
+// zapis szkicu: nagłówek + pozycje (pozycje zawsze zapisywane od nowa)
+function mtItemsOf(E){
+  const d = E.doc, out = [];
+  const ls = E.lines.filter(l => l.product_id && mtN(l.qty) > 0);
+  if (d.kind === 'ROZ') {
+    if (E.src.product_id && mtN(E.src.qty) > 0) out.push({ line: 0, product_id: E.src.product_id, warehouse_id: d.warehouse_id, dir: -1, qty: mtR(mtN(E.src.qty)), _src: true });
+    ls.forEach((l, i) => out.push({ line: i + 1, product_id: l.product_id, warehouse_id: d.warehouse_id, dir: 1, qty: mtR(mtN(l.qty)), _key: l.key }));
+  } else if (d.kind === 'MM') {
+    ls.forEach((l, i) => { out.push({ line: i + 1, product_id: l.product_id, warehouse_id: d.warehouse_id, dir: -1, qty: mtR(mtN(l.qty)) }); out.push({ line: i + 1, product_id: l.product_id, warehouse_id: d.warehouse_to_id, dir: 1, qty: mtR(mtN(l.qty)) }); });
+  } else {
+    const dir = d.kind === 'RW' ? -1 : 1;
+    ls.forEach((l, i) => out.push({ line: i + 1, product_id: l.product_id, warehouse_id: d.warehouse_id, dir, qty: mtR(mtN(l.qty)),
+      price_net: (d.kind === 'PZ' || d.kind === 'PW') && String(l.price_net).trim() !== '' ? mtR(mtN(l.price_net), 4) : null, vat_rate: d.kind === 'PZ' ? String(l.vat_rate || '') : null, _key: l.key }));
+  }
+  return out;
+}
+function mtValidate(E, strict){
+  const d = E.doc;
+  if (!d.doc_date) throw new Error('Podaj datę dokumentu.');
+  if (!d.warehouse_id) throw new Error('Wybierz magazyn.');
+  if (d.kind === 'MM') { if (!d.warehouse_to_id) throw new Error('Wybierz magazyn docelowy.'); if (d.warehouse_to_id === d.warehouse_id) throw new Error('Magazyn docelowy musi być inny niż źródłowy.'); }
+  if (!strict) return;
+  const its = mtItemsOf(E);
+  if (d.kind === 'ROZ') { if (!its.some(i => i._src)) throw new Error('Wybierz produkt rozbierany i jego ilość.'); if (!its.some(i => i.dir === 1)) throw new Error('Wpisz wagi elementów.'); if (its.some(i => i.dir === 1 && i.product_id === E.src.product_id)) throw new Error('Element nie może być tym samym produktem co surowiec.'); }
+  else if (!its.length) throw new Error('Dodaj przynajmniej jedną pozycję z ilością.');
+  if (d.kind === 'PZ') { if (!d.contractor_id && !String(d.supplier_name || '').trim()) throw new Error('Wybierz albo wpisz dostawcę.'); if (its.some(i => i.price_net == null)) throw new Error('Uzupełnij ceny zakupu we wszystkich pozycjach.'); }
+}
+async function mtSave(quiet){
+  const E = MT.ed, d = E.doc; mtValidate(E, false);
+  const row = { kind: d.kind, doc_date: d.doc_date, warehouse_id: d.warehouse_id || null, warehouse_to_id: d.kind === 'MM' ? d.warehouse_to_id || null : null,
+    contractor_id: d.kind === 'PZ' ? d.contractor_id || null : null, supplier_name: d.kind === 'PZ' ? (d.contractor_id ? (S.data.contractors.find(c => c.id === d.contractor_id) || {}).name || null : d.supplier_name || null) : null,
+    supplier_doc: d.supplier_doc || null, supplier_doc_date: d.supplier_doc_date || null, due_date: d.due_date || null, norm_id: d.kind === 'ROZ' ? d.norm_id || null : null, note: d.note || null, updated_at: new Date().toISOString() };
+  let saved;
+  if (d.id) saved = await db.update('mt_docs', d.id, row);
+  else saved = await db.insert('mt_docs', { ...row, status: 'roboczy', created_by_name: Auth.user.display_name });
+  const want = mtItemsOf(E), ins = [];
+  if (db.kind === 'supabase') {   // pozycje hurtem — jedno zapytanie zamiast wielu
+    const c = db.client, chk = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+    chk(await c.from('mt_items').delete().eq('doc_id', saved.id));
+    const rows = want.length ? chk(await c.from('mt_items').insert(want.map(({ _src, _key, ...r }) => ({ ...r, doc_id: saved.id }))).select()) : [];
+    want.forEach((w, n) => { const x = rows.find(r => r.line === w.line && r.dir === w.dir && r.warehouse_id === w.warehouse_id && r.product_id === w.product_id && !ins.some(y => y.id === r.id)) || rows[n]; ins.push({ ...x, _src: w._src, _key: w._key }); });
+  } else {
+    for (const i of (await db.list('mt_items', { eq: { doc_id: saved.id } }))) await db.remove('mt_items', i.id);
+    for (const it of want) { const { _src, _key, ...r } = it; const x = await db.insert('mt_items', { ...r, doc_id: saved.id }); ins.push({ ...x, _src, _key }); }
+  }
+  E.doc = { ...E.doc, ...saved };
+  await mtLoad(true);
+  if (!quiet) { toast('Zapisano szkic.'); render(); }
+  return ins;
+}
+async function mtApprove(){
+  const E = MT.ed;
+  mtValidate(E, true);
+  const ins = await mtSave(true), d = E.doc;
+  const st = mtLedger(d.id), costs = {}, short = [];
+  const need = new Map();   // braki na magazynie
+  for (const i of ins.filter(x => x.dir === -1)) { const k = i.product_id + '|' + i.warehouse_id; need.set(k, (need.get(k) || 0) + +i.qty); }
+  for (const [k, q] of need) { const [pid, wid] = k.split('|'), have = mtQty(st, pid, wid); if (have + 0.0005 < q) short.push(`${mtPName(pid)} (${mtWName(wid)}): jest ${mtQ(have, mtUnit(pid))}, potrzeba ${mtQ(q, mtUnit(pid))}`); }
+  if (d.kind === 'PZ') ins.forEach(i => costs[i.id] = +i.price_net || 0);
+  else if (d.kind === 'PW') ins.forEach(i => costs[i.id] = i.price_net != null ? +i.price_net : mtAvg(st, i.product_id, i.warehouse_id));
+  else if (d.kind === 'RW') ins.forEach(i => costs[i.id] = mtR(mtAvg(st, i.product_id, i.warehouse_id), 4));
+  else if (d.kind === 'MM') { const byLine = {}; ins.filter(i => i.dir === -1).forEach(i => { byLine[i.line] = mtR(mtAvg(st, i.product_id, i.warehouse_id), 4); costs[i.id] = byLine[i.line]; }); ins.filter(i => i.dir === 1).forEach(i => costs[i.id] = byLine[i.line] || 0); }
+  else if (d.kind === 'ROZ') {
+    const src = ins.find(i => i._src), uc = mtAvg(st, src.product_id, src.warehouse_id); costs[src.id] = mtR(uc, 4);
+    const al = mtAlloc(+src.qty * uc, E.lines);
+    ins.filter(i => i.dir === 1).forEach(i => { const a = al.out.get(i._key); costs[i.id] = mtR(a ? a.unit : 0, 4); });
+    const outQ = ins.filter(i => i.dir === 1).reduce((s, i) => s + +i.qty, 0);
+    if (outQ > +src.qty + 0.0005) short.push(`Elementy ważą więcej (${mtQ(outQ, 'kg')}) niż surowiec (${mtQ(src.qty, 'kg')}).`);
+  }
+  if (short.length && !(await confirmBox('Sprawdź przed zatwierdzeniem', `${d.kind === 'ROZ' || d.kind === 'RW' || d.kind === 'MM' ? 'Na magazynie brakuje towaru' : 'Uwaga'}: ${short.join('; ')}. Stan zejdzie poniżej zera. Zatwierdzić mimo to?`, 'Zatwierdź mimo to'))) { render(); return; }
+  const r = await db.rpc('mt_approve', { p_doc: d.id, p_costs: costs });
+  await mtLoad(true);
+  toast(`Zatwierdzono ${r && r.number ? r.number : ''}. Stany zaktualizowane.`);
+  mtOpenDoc(d.id);
+}
+
+// ---- wydruk dokumentu ----
+function mtPrint(){
+  const E = MT.ed, d = E.doc, its = MT.d.items.filter(i => i.doc_id === d.id).sort((a, b) => a.line - b.line || a.dir - b.dir);
+  const rows = (d.kind === 'MM' ? its.filter(i => i.dir === -1) : its);
+  let tn = 0, tv = 0;
+  const tr = rows.map((i, n) => { const u = mtUnit(i.product_id), pr = d.kind === 'PZ' ? +i.price_net || 0 : +i.cost || 0, v = pr * +i.qty, r = d.kind === 'PZ' ? (i.vat_rate === 'zw' ? 0 : mtN(i.vat_rate) / 100) : 0; tn += v; tv += v * r;
+    return `<tr><td>${n + 1}</td><td>${esc(mtPName(i.product_id))}${d.kind === 'ROZ' ? (i.dir < 0 ? ' <i>(surowiec — rozchód)</i>' : '') : ''}</td><td class="n">${mtQ(i.qty, u)}</td><td class="n">${fPrice4(pr)}</td>${d.kind === 'PZ' ? `<td class="n">${i.vat_rate === 'zw' ? 'zw' : esc(i.vat_rate) + '%'}</td>` : ''}<td class="n">${fMoney(v)}</td></tr>`; }).join('');
+  const w = window.open('', '_blank'); if (!w) { toast('Przeglądarka zablokowała okno wydruku.', 'warn'); return; }
+  w.document.write(`<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(d.number || d.kind)}</title><style>body{font:12px Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #999;padding:4px 6px;text-align:left}th{background:#eee}.n{text-align:right;white-space:nowrap}.g{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;margin-top:10px}.s{margin-top:40px;display:flex;justify-content:space-between}.s div{border-top:1px solid #333;width:40%;text-align:center;padding-top:4px}</style></head><body>
+    <div style="display:flex;justify-content:space-between"><div><b>STAR DRÓB</b></div><div>${esc(d.doc_date)}</div></div>
+    <h1>${esc(MT_KINDS[d.kind])} ${esc(d.number || '')}</h1>
+    <div class="g"><div>Magazyn: <b>${esc(mtWName(d.warehouse_id))}</b>${d.kind === 'MM' ? ` → <b>${esc(mtWName(d.warehouse_to_id))}</b>` : ''}</div>
+      ${d.kind === 'PZ' ? `<div>Dostawca: <b>${esc(d.supplier_name || '')}</b></div><div>Faktura: <b>${esc(d.supplier_doc || '–')}</b> z dnia ${esc(d.supplier_doc_date || '–')}</div><div>Termin płatności: ${esc(d.due_date || '–')}</div>` : ''}
+      ${d.note ? `<div style="grid-column:1/-1">Uwagi: ${esc(d.note)}</div>` : ''}</div>
+    <table><thead><tr><th>Lp.</th><th>Towar</th><th class="n">Ilość</th><th class="n">${d.kind === 'PZ' ? 'Cena netto' : 'Koszt j.'}</th>${d.kind === 'PZ' ? '<th class="n">VAT</th>' : ''}<th class="n">Wartość</th></tr></thead><tbody>${tr}</tbody>
+    <tfoot><tr><td colspan="${d.kind === 'PZ' ? 5 : 4}" class="n"><b>Razem netto</b>${d.kind === 'PZ' ? `<br>VAT<br><b>Brutto</b>` : ''}</td><td class="n"><b>${fMoney(d.kind === 'ROZ' ? tn / 2 : tn)}</b>${d.kind === 'PZ' ? `<br>${fMoney(tv)}<br><b>${fMoney(tn + tv)}</b>` : ''}</td></tr></tfoot></table>
+    <div class="s"><div>Wystawił: ${esc(d.approved_by_name || '')}</div><div>Odebrał / zatwierdził</div></div>
+    <script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+
+// ---- normy rozbioru ----
+function mtNorms(){
+  const ns = MT.d.norms.slice().sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  return `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap"><p class="small muted" style="margin:0;max-width:640px">Norma mówi, jaki procent masy surowca (np. tuszki) daje każdy element. Przy rozbiorze możesz jednym kliknięciem wypełnić wagi według normy, a potem poprawić je na rzeczywiste — program pokaże odchylenia.</p>
+    <button class="btn pri" data-act="mt-norm" data-id="">+ Nowa norma</button></div>
+  ${ns.length ? `<div class="tw"><table><thead><tr><th>Nazwa</th><th>Surowiec</th><th>Elementy</th><th class="num">Uzysk razem</th><th></th></tr></thead><tbody>
+    ${ns.map(n => { const it = n.items || [], sum = it.reduce((a, x) => a + (+x.pct || 0), 0);
+      return `<tr style="${n.active === false ? 'opacity:.5' : ''}"><td><b>${esc(n.name)}</b></td><td>${esc(n.source_product_id ? mtPName(n.source_product_id) : '–')}</td>
+      <td class="small">${it.map(x => `${esc(mtPName(x.product_id))} <b>${(+x.pct).toLocaleString('pl-PL')}%</b>`).join(' · ')}</td>
+      <td class="num"><b>${sum.toLocaleString('pl-PL', { maximumFractionDigits: 2 })}%</b><br><span class="small muted">ubytek ${(100 - sum).toLocaleString('pl-PL', { maximumFractionDigits: 2 })}%</span></td>
+      <td style="white-space:nowrap"><button class="btn sm" data-act="mt-norm" data-id="${n.id}">Edytuj</button> <button class="btn sm ghost" data-act="mt-norm-del" data-id="${n.id}" style="color:var(--red)">Usuń</button></td></tr>`; }).join('')}</tbody></table></div>`
+    : '<div class="panel empty" style="text-align:center">Brak norm. Dodaj np. „Tuszka — rozbiór standard”: filet 28%, udo 32%, skrzydło 10%, korpus 22%…</div>'}`;
+}
+function mtNormForm(n){
+  n = n || { name: '', source_product_id: '', items: [] };
+  const row = (x = {}) => `<div class="row mtn-r" style="gap:6px;flex-wrap:nowrap;margin-bottom:6px"><select class="mtn-p" style="flex:1">${mtProdOptions(x.product_id || '')}</select><input class="mtn-pct" inputmode="decimal" value="${x.pct != null ? esc(String(x.pct)) : ''}" placeholder="%" style="width:80px;text-align:right"><span class="muted">%</span><button type="button" class="btn sm ghost mtn-x">✕</button></div>`;
+  const f = modal({ title: n.id ? 'Edytuj normę rozbioru' : 'Nowa norma rozbioru', wide: true, submit: 'Zapisz normę', body: `
+    <div class="f"><label class="l full">Nazwa *<input name="name" value="${esc(n.name)}" placeholder="np. Tuszka — rozbiór standard" required></label>
+    <label class="l full">Surowiec (produkt rozbierany)<select name="source_product_id">${mtProdOptions(n.source_product_id)}</select></label>
+    <div class="full"><b class="small">Elementy i uzysk (% masy surowca)</b><div id="mtn-rows" style="margin-top:6px">${[...(n.items || []), {}, {}].map(row).join('')}</div>
+      <button type="button" class="btn sm" id="mtn-add">+ Element</button> <span class="small muted" id="mtn-sum" style="margin-left:8px"></span></div></div>`,
+    onSubmit: async data => {
+      const items = [...f.querySelectorAll('.mtn-r')].map(r => ({ product_id: r.querySelector('.mtn-p').value, pct: mtR(mtN(r.querySelector('.mtn-pct').value), 3) })).filter(x => x.product_id && x.pct > 0);
+      if (!data.name.trim()) throw new Error('Podaj nazwę.');
+      if (!items.length) throw new Error('Dodaj przynajmniej jeden element z procentem.');
+      if (new Set(items.map(x => x.product_id)).size !== items.length) throw new Error('Każdy element może wystąpić tylko raz.');
+      const sum = items.reduce((a, x) => a + x.pct, 0); if (sum > 100.0001) throw new Error(`Suma uzysków to ${sum}% — nie może przekraczać 100%.`);
+      const r = { name: data.name.trim(), source_product_id: data.source_product_id || null, items, active: true };
+      n.id ? await db.update('mt_norms', n.id, r) : await db.insert('mt_norms', r);
+      closeModal(); await mtLoad(true); toast('Zapisano normę.'); render();
+    } });
+  const paintSum = () => { const s = [...f.querySelectorAll('.mtn-pct')].reduce((a, i) => a + mtN(i.value), 0); f.querySelector('#mtn-sum').textContent = `Razem ${s.toLocaleString('pl-PL', { maximumFractionDigits: 2 })}% · ubytek ${(100 - s).toLocaleString('pl-PL', { maximumFractionDigits: 2 })}%`; };
+  f.addEventListener('input', paintSum); paintSum();
+  f.addEventListener('click', e => { if (e.target.classList.contains('mtn-x')) { e.target.closest('.mtn-r').remove(); paintSum(); } });
+  f.querySelector('#mtn-add').onclick = () => f.querySelector('#mtn-rows').insertAdjacentHTML('beforeend', row());
+}
+
+// ---- ceny ewidencyjne ----
+function mtPrices(){
+  const cats = (S.data.product_categories || []).slice().sort((a, b) => (a.position || 0) - (b.position || 0));
+  const ps = (S.data.products || []).filter(p => p.active !== false);
+  const grp = (label, list) => list.length ? `<tr><td colspan="3" style="background:var(--bg);font-weight:700">${esc(label)}</td></tr>${list.sort((a, b) => (a.position || 0) - (b.position || 0)).map(p => { const v = mtPrice(p.id);
+    return `<tr><td>${esc(p.name)}</td><td class="small muted">${p.unit}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap;justify-content:flex-end"><input data-change="mt-price" data-id="${p.id}" inputmode="decimal" value="${v != null ? String(v).replace('.', ',') : ''}" style="width:110px;text-align:right" placeholder="zł"><span class="small muted">zł/${p.unit}</span></div></td></tr>`; }).join('')}` : '';
+  return `<p class="small muted" style="max-width:700px;margin:0 0 10px">Ceny sprzedaży netto używane do <b>wyceny rozbioru</b>: koszt całego kurczaka rozdziela się na elementy proporcjonalnie do ich wartości (waga × cena). Droższy filet przejmuje większą część kosztu niż korpus. Zmiana ceny nie zmienia już zatwierdzonych rozbiorów.</p>
+  <div class="tw" style="max-width:640px"><table><thead><tr><th>Produkt</th><th>J.m.</th><th class="num">Cena ewidencyjna netto</th></tr></thead><tbody>
+    ${cats.map(c => grp(c.name, ps.filter(p => p.category_id === c.id))).join('')}${grp('Bez kategorii', ps.filter(p => !cats.some(c => c.id === p.category_id)))}</tbody></table></div>`;
+}
+
+// ---- magazyny ----
+function mtWarehouses(){
+  const st = mtLedger();
+  return `<div class="row" style="justify-content:flex-end;margin-bottom:10px"><button class="btn pri" data-act="mt-wh-edit" data-id="">+ Nowy magazyn</button></div>
+  <div class="tw" style="max-width:720px"><table><thead><tr><th>Nazwa</th><th>Kod</th><th class="num">Wartość towaru</th><th></th></tr></thead><tbody>
+    ${MT.d.wh.map(w => { let v = 0; for (const [k, s] of st) if (k.endsWith('|' + w.id)) v += s.val;
+      return `<tr style="${w.active === false ? 'opacity:.5' : ''}"><td><b>${esc(w.name)}</b>${w.active === false ? ' <span class="pill p-grey">nieaktywny</span>' : ''}</td><td>${esc(w.code || '')}</td><td class="num">${fMoney(v)}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="btn sm" data-act="mt-wh-edit" data-id="${w.id}">Edytuj</button> <button class="btn sm ghost" data-act="mt-wh-toggle" data-id="${w.id}">${w.active === false ? 'Przywróć' : 'Wyłącz'}</button></td></tr>`; }).join('')}</tbody></table></div>
+  <p class="small muted">Np. „Magazyn główny”, „Chłodnia”, „Rozbiornia”, „Mroźnia”. Wyłączonego magazynu nie da się wybrać na nowych dokumentach.</p>`;
+}
+
+const MT_ACTS = {
+  'mt-tab'(el){ MT.tab = el.dataset.k; prefs.set('mtTab', MT.tab); MT.card = null; render(); },
+  async 'mt-reload'(){ await mtLoad(true); toast('Odświeżono.'); render(); },
+  'mt-new'(el){ if (!mtWhs().length) { toast('Najpierw dodaj magazyn.', 'warn'); return; } mtNewDoc(el.dataset.k); },
+  'mt-open'(el){ MT.card = null; mtOpenDoc(el.dataset.id); },
+  'mt-card'(el){ MT.card = { pid: el.dataset.id }; window.scrollTo(0, 0); render(); },
+  'mt-back'(){ MT.card = null; render(); },
+  async 'mt-close'(){ if (MT.ed && MT.ed.doc.status === 'roboczy' && !MT.ed.doc.id && mtItemsOf(MT.ed).length && !(await confirmBox('Zamknąć bez zapisu?', 'Dokument nie został zapisany — wpisane pozycje przepadną.', 'Zamknij bez zapisu'))) return; MT.ed = null; render(); },
+  'mt-kind'(el){ MT.kind = el.dataset.k; render(); },
+  'mt-month-x'(){ MT.month = ''; render(); },
+  'mt-ladd'(){ MT.ed.lines.push(mtLine({ vat_rate: (MT.ed.lines.slice(-1)[0] || {}).vat_rate || '5' })); S.keepScroll = true; render(); },
+  'mt-lrm'(el){ MT.ed.lines = MT.ed.lines.filter(l => l.key !== el.dataset.k); if (!MT.ed.lines.length) MT.ed.lines.push(mtLine()); S.keepScroll = true; render(); },
+  'mt-fill'(){ const E = MT.ed, n = MT.d.norms.find(x => x.id === E.doc.norm_id), q = mtN(E.src.qty);
+    if (!n) return; if (!q) { toast('Najpierw wpisz ilość surowca.', 'warn'); return; }
+    const keep = E.lines.filter(l => l.product_id && !(n.items || []).some(x => x.product_id === l.product_id));
+    E.lines = [...(n.items || []).map(x => mtLine({ product_id: x.product_id, qty: String(mtR(q * x.pct / 100)).replace('.', ',') })), ...keep];
+    S.keepScroll = true; render(); },
+  async 'mt-save'(){ await mtSave(false); },
+  async 'mt-approve'(){ await mtApprove(); },
+  async 'mt-del'(){ const d = MT.ed.doc; if (!(await confirmBox('Usunąć szkic?', 'Dokument roboczy zostanie usunięty. Stany się nie zmienią.'))) return;
+    if (db.kind === 'local') for (const i of await db.list('mt_items', { eq: { doc_id: d.id } })) await db.remove('mt_items', i.id);
+    await db.remove('mt_docs', d.id); MT.ed = null; await mtLoad(true); toast('Usunięto szkic.'); render(); },
+  async 'mt-cancel'(){ const d = MT.ed.doc;
+    if (!(await confirmBox(`Anulować ${d.number}?`, 'Dokument przestanie wpływać na stany magazynowe (zostanie w historii jako anulowany). Tego nie da się cofnąć — w razie pomyłki wystawisz nowy.', 'Anuluj dokument'))) return;
+    await db.rpc('mt_cancel', { p_doc: d.id }); await mtLoad(true); toast('Dokument anulowany.'); mtOpenDoc(d.id); },
+  'mt-print'(){ mtPrint(); },
+  'mt-norm'(el){ mtNormForm(el.dataset.id ? MT.d.norms.find(n => n.id === el.dataset.id) : null); },
+  async 'mt-norm-del'(el){ const n = MT.d.norms.find(x => x.id === el.dataset.id); if (!n) return;
+    const used = MT.d.docs.some(d => d.norm_id === n.id);
+    if (!(await confirmBox(used ? 'Wyłączyć normę?' : 'Usunąć normę?', used ? 'Ta norma była użyta w rozbiorach — zostanie ukryta, ale nie usunięta.' : `„${n.name}” zostanie usunięta.`, used ? 'Wyłącz' : 'Usuń'))) return;
+    used ? await db.update('mt_norms', n.id, { active: false }) : await db.remove('mt_norms', n.id); await mtLoad(true); render(); },
+  'mt-wh-edit'(el){ const w = el.dataset.id ? MT.d.wh.find(x => x.id === el.dataset.id) : { name: '', code: '' };
+    modal({ title: w.id ? 'Edytuj magazyn' : 'Nowy magazyn', submit: 'Zapisz', body: `<div class="f"><label class="l full">Nazwa *<input name="name" value="${esc(w.name)}" required></label><label class="l">Kod (skrót)<input name="code" value="${esc(w.code || '')}" placeholder="np. CH"></label></div>`,
+      onSubmit: async data => { if (!data.name.trim()) throw new Error('Podaj nazwę.'); const r = { name: data.name.trim(), code: data.code.trim() || null };
+        w.id ? await db.update('mt_warehouses', w.id, r) : await db.insert('mt_warehouses', { ...r, position: MT.d.wh.length + 1, active: true }); closeModal(); await mtLoad(true); render(); } }); },
+  async 'mt-wh-toggle'(el){ const w = MT.d.wh.find(x => x.id === el.dataset.id); if (!w) return;
+    if (w.active !== false && mtWhs().length === 1) { toast('Musi zostać przynajmniej jeden aktywny magazyn.', 'warn'); return; }
+    await db.update('mt_warehouses', w.id, { active: w.active === false }); await mtLoad(true); render(); }
+};
+for (const k of Object.keys(MT_ACTS)) ACT_PERM[k] = 'uzytkownicy';
+Object.assign(A, MT_ACTS);
+// lokalnie (bez Supabase) — te same funkcje co w bazie
+Object.assign(LocalRpc, {
+  async mt_approve({ p_doc, p_costs }){
+    const d = await db.get('mt_docs', p_doc); if (!d) throw new Error('Nie znaleziono dokumentu.');
+    if (d.status !== 'roboczy') throw new Error('Dokument jest już zatwierdzony albo anulowany.');
+    const its = await db.list('mt_items', { eq: { doc_id: p_doc } }); if (!its.some(i => +i.qty > 0)) throw new Error('Dokument nie ma żadnej pozycji z ilością.');
+    for (const i of its) if (p_costs && p_costs[i.id] != null) await db.update('mt_items', i.id, { cost: +p_costs[i.id] });
+    const y = +String(d.doc_date).slice(0, 4), n = (await db.list('mt_docs')).filter(x => x.kind === d.kind && x.year === y).reduce((m, x) => Math.max(m, x.seq || 0), 0) + 1;
+    return db.update('mt_docs', p_doc, { status: 'zatwierdzony', seq: n, year: y, number: `${d.kind}/${n}/${y}`, approved_at: new Date().toISOString(), approved_by_name: Auth.user.display_name });
+  },
+  async mt_cancel({ p_doc }){
+    const d = await db.get('mt_docs', p_doc); if (!d || d.status !== 'zatwierdzony') throw new Error('Można anulować tylko zatwierdzony dokument.');
+    return db.update('mt_docs', p_doc, { status: 'anulowany', cancelled_at: new Date().toISOString(), cancelled_by_name: Auth.user.display_name });
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target, E = MT.ed;
+  if (t.dataset.input === 'mt-q') { MT.q = t.value; const pos = t.selectionStart; render().then(() => { const i = $('[data-input="mt-q"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
+  if (t.dataset.input === 'mt-dq') { MT.dq = t.value; const pos = t.selectionStart; render().then(() => { const i = $('[data-input="mt-dq"]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } }); return; }
+  if (!E) return;
+  if (t.dataset.mt) E.doc[t.dataset.mt] = t.value;
+  if (t.dataset.mts) { E.src[t.dataset.mts] = t.value; mtCalcDom(); }
+  if (t.dataset.ml) { const [key, f] = t.dataset.ml.split(':'), l = E.lines.find(x => x.key === key); if (l) { l[f] = t.value; mtCalcDom(); } }
+});
+document.addEventListener('change', async e => {
+  const t = e.target, E = MT.ed, k = t.dataset.change;
+  if (k === 'mt-wh') { MT.wh = t.value; render(); return; }
+  if (k === 'mt-zero') { MT.zero = t.checked; render(); return; }
+  if (k === 'mt-month') { MT.month = t.value; render(); return; }
+  if (k === 'mt-price') {
+    const pid = t.dataset.id, raw = t.value.trim(), v = raw === '' ? null : mtR(mtN(raw), 4);
+    if (raw !== '' && !(v >= 0)) { toast('Niepoprawna cena.', 'warn'); return; }
+    try { const ex = MT.d.prices.find(x => x.product_id === pid);
+      if (ex) await db.update('mt_prices', ex.id, { sale_price: v, updated_at: new Date().toISOString() }); else await db.insert('mt_prices', { product_id: pid, sale_price: v });
+      await mtLoad(true); t.style.background = 'var(--green-soft)'; setTimeout(() => { t.style.background = ''; }, 700); } catch(err){ toast(err.message, 'warn'); }
+    return;
+  }
+  if (!E) return;
+  if (t.dataset.mtc) {
+    const f = t.dataset.mtc;
+    if (f === 'src.product_id') E.src.product_id = t.value; else E.doc[f] = t.value;
+    if (f === 'norm_id' && t.value) { const n = MT.d.norms.find(x => x.id === t.value); if (n && n.source_product_id && !E.src.product_id) E.src.product_id = n.source_product_id;
+      if (n && !E.lines.some(l => l.product_id)) E.lines = [...(n.items || []).map(x => mtLine({ product_id: x.product_id })), mtLine()]; }
+    S.keepScroll = true; render(); return;
+  }
+  if (t.dataset.mlc) { const [key, f] = t.dataset.mlc.split(':'), l = E.lines.find(x => x.key === key); if (!l) return; l[f] = t.value;
+    if (f === 'product_id' && E.lines[E.lines.length - 1] === l && t.value) E.lines.push(mtLine({ vat_rate: l.vat_rate }));
+    if (f === 'product_id' && E.doc.kind === 'PW' && t.value && !l.price_net) { const c = mtLastCost(t.value); if (c) l.price_net = String(mtR(c, 4)).replace('.', ','); }
+    S.keepScroll = true; render(); }
+});
 document.addEventListener('change', e => {
   const k = e.target.dataset.change;
   if (k === 'fin-import') { finImport(e.target); return; }
