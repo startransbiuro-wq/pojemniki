@@ -770,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-26a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-26b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -842,8 +842,24 @@ function createLocalAdapter(){
 
 // kolumny czytane wprost z tabel; link_token pracowników jest ukryty i dostępny tylko przez funkcję staff_employee_links
 const COLS = { employees: 'id,first_name,last_name,position,phone,active,created_at' };
+// Zapamiętane logowanie: localStorage + kopia w IndexedDB. Adres *.github.io dzielą wszystkie aplikacje z tego konta —
+// gdy inna aplikacja zapełni localStorage, sesja i tak zapisze się w IndexedDB i nie trzeba logować się po każdym odświeżeniu.
+const AuthStore = (() => {
+  let dbp = null;
+  const idb = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('pojemniki-auth', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } }));
+  const tx = async (mode, fn) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), st = t.objectStore('kv'), q = fn(st);
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  return {
+    async getItem(k){ try { const v = await tx('readonly', st => st.get(k)); if (v != null) return v; } catch(e){} try { return localStorage.getItem(k); } catch(e){ return null; } },
+    async setItem(k, v){ let ok = false; try { localStorage.setItem(k, v); ok = true; } catch(e){ AuthStore.full = true; }
+      try { await tx('readwrite', st => st.put(v, k)); ok = true; } catch(e){} if (!ok) console.warn('Nie udało się zapamiętać logowania w przeglądarce.'); },
+    async removeItem(k){ try { localStorage.removeItem(k); } catch(e){} try { await tx('readwrite', st => st.delete(k)); } catch(e){} },
+    full: false
+  };
+})();
 function createSupabaseAdapter(){
-  const client = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+  const client = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: { storage: AuthStore, persistSession: true, autoRefreshToken: true } });
   const chk = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   return {
     kind: 'supabase', client,
