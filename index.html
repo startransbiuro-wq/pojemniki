@@ -770,7 +770,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-26e';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-27a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -787,7 +787,7 @@ const CONFIG = {
    ===================================================================== */
 const TABLES = ['routes','contractors','employees','trips','movements','notifications','edit_log','balance_confirmations','route_stops','app_users','settlements','stock_counts','fuel_tanks','vehicles','fuel_entries','product_categories','products','orders','day_stock','standing_orders'];
 const EXTRA_TABLES = ['settlements', 'stock_counts', 'fuel_tanks', 'vehicles', 'fuel_entries', 'product_categories', 'products', 'orders', 'day_stock', 'standing_orders'];   // z migracja-opiekun.sql — bez migracji puste
-const MT_TABLES = ['mt_warehouses', 'mt_prices', 'mt_norms', 'mt_docs', 'mt_items', 'mt_settings', 'mt_clients', 'mt_invoices', 'mt_invoice_items', 'mt_payments'];   // Magazyn towarów (beta) — ładowane tylko na jego stronie
+const MT_TABLES = ['mt_warehouses', 'mt_prices', 'mt_norms', 'mt_docs', 'mt_items', 'mt_settings', 'mt_clients', 'mt_invoices', 'mt_invoice_items', 'mt_payments', 'del_suppliers', 'del_item_map', 'del_inbox'];   // Magazyn towarów (beta) — ładowane tylko na jego stronie
 const DATA_TABLES = TABLES.filter(t => t !== 'app_users' && !EXTRA_TABLES.includes(t));   // użytkownicy i rozliczenia ładowane osobno
 const ACTIVE_TRIP = ['oczekuje','do_poprawy','w_trasie','powrot','powrot_poprawa'];
 const ON_ROUTE = ['w_trasie','powrot','powrot_poprawa'];   // kierowca ma przypisane wizyty
@@ -1893,7 +1893,7 @@ const roleName = perms => {
   for (const [n, p] of Object.entries(PRESETS)) if ([...p].sort().join() === key) return n;
   return (perms || []).length ? 'Własne' : 'Brak dostępu';
 };
-const PAGE_PERM = { pulpit: null, wspolne: 'finanse', dostawy: 'dostawy', kontrahenci: 'kontrahenci_view', kontrahent: 'kontrahenci_view',
+const PAGE_PERM = { pulpit: null, wspolne: 'finanse', dostawy: 'dostawy', dostfv: 'dostawy', kontrahenci: 'kontrahenci_view', kontrahent: 'kontrahenci_view',
   pojemniki: null, zamowienia: 'zamowienia', zamowienie: 'zamowienia', stale: 'zamowienia', stalezam: 'zamowienia', kompletacja: 'uzytkownicy', trasy: 'trasy', trasa: 'trasy', kadry: 'kadry', kursy: 'kursy', salda: 'kursy', kierowca: 'kursy', przelewy: 'kursy', stan: 'kursy', paliwo: 'kursy', asortyment: 'aso_view', ustawienia: 'ustawienia', uzytkownicy: 'uzytkownicy', finanse: 'finanse', magtow: 'uzytkownicy', faktury: 'uzytkownicy' };
 const ACT_PERM = { 'c-new': 'kontrahenci_edit', 'cl-link-new': 'kontrahenci_edit', 'cl-link-off': 'kontrahenci_edit', 'c-edit': 'kontrahenci_edit', 'c-del': 'kontrahenci_edit',
   'sup-entry': 'dostawy', 'sup-hist': 'dostawy', 'dv-del': 'dostawy', 'trip-backfill': 'uzytkownicy', 'stock-del': 'uzytkownicy', 'prod-del': 'uzytkownicy', 'prod-new': 'asortyment', 'prod-bulk': 'asortyment', 'cat-manage': 'asortyment', 'fuel-del': 'uzytkownicy', 'tank-edit': 'uzytkownicy', 'tank-count': 'uzytkownicy', 'tr-dismiss': 'uzytkownicy', 'tr-remove': 'uzytkownicy', 'trip-visit': 'uzytkownicy', 'mv-del': 'uzytkownicy', 'trip-del': 'uzytkownicy', 'conf-new': 'kontrahenci_edit', 'conf-del': 'kontrahenci_edit', 'verify-ok': 'magazyn', 'verify-bad': 'magazyn', 'return-ok': 'magazyn', 'return-bad': 'magazyn',
@@ -2196,9 +2196,9 @@ const prefs = {
    ROUTER I RENDEROWANIE
    ===================================================================== */
 const S = { showPal: prefs.get('showPal') === '1', data: null, ktab: 'odbiorca', kq: '', etab: 'all', seenNotif: null, draft: {} };
-const NAV_ICON = { zamowienia: 'shopping-cart', pojemniki: 'box', paliwo: 'gas-station', kontrahenci: 'users', asortyment: 'packages', trasy: 'route', kadry: 'id-badge-2', finanse: 'wallet', wspolne: 'files', uzytkownicy: 'user-cog', ustawienia: 'settings' };
+const NAV_ICON = { zamowienia: 'shopping-cart', pojemniki: 'box', paliwo: 'gas-station', kontrahenci: 'users', asortyment: 'packages', trasy: 'route', kadry: 'id-badge-2', finanse: 'wallet', wspolne: 'files', dostfv: 'truck-delivery', magtow: 'building-warehouse', faktury: 'file-invoice', uzytkownicy: 'user-cog', ustawienia: 'settings' };
 const NAV = [
-  ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['magtow', 'Magazyn towarów'], ['faktury', 'Faktury i płatności'], ['trasy', 'Trasy'],
+  ['zamowienia', 'Zamówienia'], ['pojemniki', 'Pojemniki'], ['dostfv', 'Dostawy z faktur'], ['paliwo', 'Paliwo'], ['kontrahenci', 'Kontrahenci'], ['asortyment', 'Asortyment'], ['magtow', 'Magazyn towarów'], ['faktury', 'Faktury i płatności'], ['trasy', 'Trasy'],
   ['kadry', 'Kadry'], ['finanse', 'Finanse'], ['wspolne', 'Faktury wspólne'], ['uzytkownicy', 'Użytkownicy'], ['ustawienia', 'Ustawienia']
 ];
 // Zakładka „Pojemniki” — kafelki i pasek przełączania między jej sekcjami
@@ -2302,7 +2302,7 @@ async function render(){
     if (can('magazyn')) checkNotifications();
     const pending = S.data.trips.filter(t => (t.status === 'oczekuje' || t.status === 'powrot') && !(Auth.user.employee_id && t.driver_id === Auth.user.employee_id && !hasPos(S.data.employees.find(e => e.id === Auth.user.employee_id), 'magazynier'))).length;
     const pages = { pojemniki: () => pgPojemniki(pending), zamowienia: pgOrders, zamowienie: pgOrder, stale: pgStanding, stalezam: pgStandingEdit, kompletacja: pgPicking, moj: pgMyTrip, dostawy: pgDeliveries, kontrahenci: pgContractors, kontrahent: pgContractor,
-      trasy: pgRoutes, trasa: pgRoute, kadry: pgStaff, kursy: pgTrips, salda: pgDriverBalances, kierowca: pgDriverLedger, przelewy: pgTransfers, stan: pgStock, paliwo: pgFuel, asortyment: pgProducts, magtow: pgMagazynTow, faktury: pgFaktury, ustawienia: pgSettings, uzytkownicy: pgUsers, finanse: pgFinance, wspolne: pgShared };
+      trasy: pgRoutes, trasa: pgRoute, kadry: pgStaff, kursy: pgTrips, salda: pgDriverBalances, kierowca: pgDriverLedger, przelewy: pgTransfers, stan: pgStock, paliwo: pgFuel, asortyment: pgProducts, magtow: pgMagazynTow, dostfv: pgDelInbox, faktury: pgFaktury, ustawienia: pgSettings, uzytkownicy: pgUsers, finanse: pgFinance, wspolne: pgShared };
     const nav = NAV.filter(([k]) => k === 'pojemniki' ? POJ.some(([q]) => pojAllowed(q)) : can(PAGE_PERM[k]));
     let target = pages[page] ? page : null;   // #/pulpit, #/magazyn → pierwsza dostępna zakładka
     // brak strony w adresie (lub dawny #/pulpit) → pierwsza zakładka, do której użytkownik ma dostęp
@@ -4866,11 +4866,12 @@ async function pgShared(){
   if (FIN.user !== (Auth.user && Auth.user.id)) { FIN.costs = null; FIN.user = Auth.user && Auth.user.id; }
   if (!SH.month) SH.month = finToday().slice(0, 7);
   if (!SH.list) await shLoad();
+  try { if (!DEL.sup) await delLoadBase(); await delIngest(SH.list); } catch(e){ DEL.sup = DEL.sup || null; }   // faktury dostawców towaru → „Dostawy z faktur”
   await shEnsureCosts();
   await shSync();
   clearInterval(SH.timer); SH.timer = setInterval(async () => {
     if (!/^#\/wspolne/.test(location.hash) || document.hidden || $('#modal').innerHTML) return;
-    await shLoad(); await shSync(); render();
+    await shLoad(); try { if (DEL.sup) await delIngest(SH.list); } catch(e){} await shSync(); render();
   }, 15000);
   const live = (SH.list || []).filter(s => !s.deleted), inMonth = live.filter(s => (s.date || '').startsWith(SH.month));
   const cnt = { all: inMonth.length, none: inMonth.filter(s => !s.owner).length, transport: inMonth.filter(s => s.owner === 'transport').length, obrot: inMonth.filter(s => s.owner === 'obrot').length };
@@ -4889,7 +4890,7 @@ async function pgShared(){
       <td style="font-family:monospace;font-size:11px">${esc(s.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${shMoney(s.amount_net)}</td>
       <td class="num" style="white-space:nowrap"><b>${shMoney(s.amount_gross)} ${s.currency === 'EUR' ? '€' : 'zł'}</b></td>
-      <td><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div>
+      <td><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div>
         ${s.owner && s.owner_by ? `<div class="small muted" style="font-size:10px;margin-top:2px">przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}</div>` : ''}</td>
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
@@ -4944,7 +4945,7 @@ const SH_ACTS = {
     Object.assign(s, { deleted: true }); render();
     try { await shUpdate(s._id, () => ({ deleted: true, deleted_by: shWho(), deleted_at: new Date().toISOString() })); await shEnsureCosts(); await shSync(); } catch(e){ toast('Nie udało się usunąć: ' + e.message, 'warn'); await shLoad(); }
     render(); },
-  async 'sh-refresh'(){ await shLoad(); await shSync(); SH.msg = ''; render(); },
+  async 'sh-refresh'(){ DEL.sup = null; await shLoad(); await shSync(); SH.msg = ''; render(); },
   'sh-mon'(el){ let [y, m] = SH.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } SH.month = y + '-' + String(m).padStart(2, '0'); SH.msg = ''; render(); },
   'sh-fo'(el){ SH.fOwner = el.dataset.k; render(); },
   'sh-open'(el){ const id = el.dataset.id; SH.open.has(id) ? SH.open.delete(id) : SH.open.add(id); S.keepScroll = true; render(); }
@@ -7685,6 +7686,210 @@ document.addEventListener('change', e => {
       if (E.lines[E.lines.length - 1] === l) E.lines.push(mtLine({ name: '', unit: 'kg', vat_rate: l.vat_rate })); }
     if (f === 'unit' && l.product_id) { const pr = fvPriceFor(prodById(l.product_id), l.unit); if (pr != null) l.price_net = String(pr).replace('.', ','); }
     S.keepScroll = true; render(); }
+});
+// ===================== DOSTAWY Z FAKTUR — faktury od dostawców towaru → sprawdzenie → PZ =====================
+const DEL = { sup: null, inbox: null, map: null, wh: null, tab: 'todo', ed: null, err: '', busy: false, ingesting: false };
+const delKey = s => finDigits(s.seller_nip) || finNormSeller(s.seller);
+const delExtKey = n => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const delUnit = u => { u = String(u || '').toLowerCase().replace(/[.\s]/g, ''); return /^(kg|kilogram|kilogramy|kilogramów|kgm)$/.test(u) ? 'kg' : /^(szt|sztuk|sztuka|sztuki|pcs|h87|c62)$/.test(u) ? 'szt' : u; };
+const delNum = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const delOk = () => can('dostawy') || can('uzytkownicy');
+async function delLoadBase(){
+  const [sup, inbox, map] = await Promise.all(['del_suppliers', 'del_inbox', 'del_item_map'].map(t => db.list(t)));
+  DEL.sup = sup; DEL.inbox = inbox; DEL.map = map;
+}
+// nowe faktury od zdefiniowanych dostawców → „Dostawy do przyjęcia” (wywoływane przy wczytaniu wspólnej listy)
+async function delIngest(list){
+  if (DEL.ingesting || !list || !DEL.sup) return 0;
+  DEL.ingesting = true; let n = 0;
+  try {
+    const sup = new Map(DEL.sup.filter(x => x.active !== false).map(x => [x.supplier_key, x])); if (!sup.size) return 0;
+    const have = new Set((DEL.inbox || []).map(x => x.shared_id)), rows = [], own = [];
+    for (const s of list) {
+      if (s.deleted || have.has(String(s._id))) continue;
+      const k = delKey(s), sp = k && sup.get(k); if (!sp) continue;
+      const at = s.uploaded_at || s._at || '';
+      if (String(s._id) !== String(sp.first_shared_id) && !(at && sp.created_at && new Date(at) >= new Date(sp.created_at) - 60000)) continue;   // tylko faktury od chwili zdefiniowania dostawcy
+      rows.push({ shared_id: String(s._id), supplier_key: k, seller: s.seller || '', seller_nip: s.seller_nip || null, invoice_number: s.invoice_number || '',
+        inv_date: s.date || null, sale_date: s.sale_date || null, due_date: s.due_date || null, amount_net: delNum(s.amount_net) || null, amount_gross: delNum(s.amount_gross) || null,
+        currency: s.currency || 'PLN', items: s.items || [] });
+      if (!s.owner) own.push(s);
+    }
+    if (rows.length) {
+      if (db.kind === 'supabase') { const { error } = await db.client.from('del_inbox').upsert(rows, { onConflict: 'shared_id', ignoreDuplicates: true }); if (error) throw new Error(error.message); }
+      else for (const r of rows) await db.insert('del_inbox', { ...r, status: 'oczekuje', created_at: new Date().toISOString() });
+      n = rows.length; DEL.inbox = await db.list('del_inbox');
+    }
+    for (const s of own) { try { const p = await shUpdate(s._id, () => ({ owner: SH_ME, owner_by: 'automatycznie (dostawca towaru)', owner_at: new Date().toISOString() })); Object.assign(s, p); } catch(e){} }
+  } catch(e){ console.warn('delIngest', e); }
+  finally { DEL.ingesting = false; }
+  return n;
+}
+const delSupOf = s => { const k = delKey(s); return k && (DEL.sup || []).find(x => x.supplier_key === k && x.active !== false); };
+
+// ---- strona „Dostawy z faktur” ----
+async function pgDelInbox(){
+  if (!delOk()) return pgNoAccess();
+  try {
+    await delLoadBase();
+    if (!DEL.wh) DEL.wh = await db.rpc('del_warehouses', {}).catch(() => []);
+    try { const list = await shGet(); await delIngest(list); } catch(e){ DEL.err = 'Nie udało się sprawdzić nowych faktur na wspólnej liście: ' + e.message; }
+  } catch(e){
+    return `<div class="head"><div><h1>Dostawy z faktur</h1></div></div><div class="panel"><p><b>Nie udało się wczytać danych.</b> ${esc(e.message)}</p><p class="small muted">Administrator musi uruchomić w Supabase → SQL Editor: migracja-magazyn.sql, a potem migracja-dostawy-z-faktur.sql.</p></div>`;
+  }
+  if (DEL.ed) return delEditor();
+  const by = st => DEL.inbox.filter(x => x.status === st).sort((a, b) => st === 'oczekuje' ? String(a.inv_date || '').localeCompare(String(b.inv_date || '')) : String(b.decided_at || '').localeCompare(String(a.decided_at || '')));
+  const todo = by('oczekuje');
+  const tabs = [['todo', 'Do sprawdzenia', todo.length], ['ok', 'Przyjęte', 0], ['rej', 'Odrzucone', 0], ['sup', 'Dostawcy', 0]];
+  const row = x => `<tr data-act="del-open" data-id="${x.id}" style="cursor:pointer"><td style="white-space:nowrap">${esc(x.inv_date || '–')}</td><td><b>${esc(x.seller || '')}</b>${x.seller_nip ? `<br><span class="small muted">NIP ${esc(x.seller_nip)}</span>` : ''}</td>
+    <td style="font-family:monospace;font-size:12px">${esc(x.invoice_number || '')}</td><td class="num">${(x.items || []).length}</td><td class="num"><b>${x.amount_gross != null ? fMoney(x.amount_gross) : '–'}</b></td>
+    <td class="small">${x.status === 'oczekuje' ? delMappedInfo(x) : `${esc(x.decided_by_name || '')}${x.decided_at ? ', ' + new Date(x.decided_at).toLocaleDateString('pl-PL') : ''}${x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ''}`}</td></tr>`;
+  const list = DEL.tab === 'ok' ? by('zatwierdzona') : DEL.tab === 'rej' ? by('odrzucona') : todo;
+  return `<div class="head"><div><h1>Dostawy z faktur</h1><p class="sub">Faktury od dostawców towaru — sprawdź pozycje, przypisz do naszego asortymentu i przyjmij na magazyn</p></div>
+    <button class="btn" data-act="del-reload">↻ Sprawdź nowe faktury</button></div>
+  ${DEL.err ? `<div class="obanner warn" style="display:block;margin-bottom:10px">${esc(DEL.err)}</div>` : ''}
+  <div class="row" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l, n]) => `<button class="chip ${DEL.tab === k ? 'on' : ''}" data-act="del-tab" data-k="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>
+  ${DEL.tab === 'sup' ? delSuppliers() : list.length ? `<div class="tw"><table><thead><tr><th>Data</th><th>Dostawca</th><th>Nr faktury</th><th class="num">Pozycji</th><th class="num">Brutto</th><th>${DEL.tab === 'todo' ? 'Przypisanie' : 'Kto / kiedy'}</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`
+    : `<div class="panel empty" style="text-align:center">${DEL.tab === 'todo' ? (DEL.sup.length ? 'Nie ma dostaw do sprawdzenia.' : 'Nie zdefiniowano jeszcze żadnego dostawcy towaru. W „Fakturach wspólnych” kliknij przy fakturze <b>„Dostawca towaru”</b> — od tej chwili jego faktury będą trafiać tutaj.') : 'Brak.'}</div>`}`;
+}
+function delMapOf(x, it){ const k = delExtKey(it.name); return k ? (DEL.map || []).find(m => m.supplier_key === x.supplier_key && m.ext_key === k) : null; }
+function delMappedInfo(x){
+  const its = x.items || []; if (!its.length) return '<span style="color:var(--amber)">brak pozycji (faktura bez XML)</span>';
+  const known = its.filter(it => delMapOf(x, it)).length;
+  return known === its.length ? '<span style="color:var(--green)">✓ wszystko rozpoznane</span>' : `<span style="color:var(--amber)">do przypisania: ${its.length - known} z ${its.length}</span>`;
+}
+function delSuppliers(){
+  const s = (DEL.sup || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  return s.length ? `<div class="tw" style="max-width:820px"><table><thead><tr><th>Dostawca</th><th>NIP</th><th class="num">Zapamiętane pozycje</th><th>Od kiedy</th><th></th></tr></thead><tbody>
+    ${s.map(x => `<tr style="${x.active === false ? 'opacity:.5' : ''}"><td><b>${esc(x.name)}</b></td><td>${esc(x.nip || '–')}</td><td class="num">${(DEL.map || []).filter(m => m.supplier_key === x.supplier_key).length}</td>
+      <td class="small">${new Date(x.created_at).toLocaleDateString('pl-PL')}${x.created_by_name ? ' · ' + esc(x.created_by_name) : ''}</td>
+      <td style="text-align:right;white-space:nowrap">${(DEL.map || []).some(m => m.supplier_key === x.supplier_key) ? `<button class="btn sm ghost" data-act="del-maps" data-k="${esc(x.supplier_key)}">Przypisania</button> ` : ''}<button class="btn sm ghost" data-act="del-sup-toggle" data-id="${x.id}">${x.active === false ? 'Włącz' : 'Wyłącz'}</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="small muted">Wyłączony dostawca — jego nowe faktury przestaną trafiać do dostaw (zostają tylko na wspólnej liście).</p>`
+    : '<div class="panel empty">Brak dostawców. Definiujesz ich w „Fakturach wspólnych” przyciskiem „Dostawca towaru”.</div>';
+}
+
+// ---- sprawdzanie jednej dostawy ----
+function delOpen(id){
+  const x = DEL.inbox.find(r => r.id === id); if (!x) return;
+  const lines = (x.items || []).map((it, i) => {
+    const m = delMapOf(x, it), eq = delNum(it.qty), net = it.net !== '' && it.net != null ? delNum(it.net) : eq * delNum(it.price_net);
+    const factor = m && m.factor ? +m.factor : 1, q = m && m.product_id ? +(eq * factor).toFixed(3) : (eq || '');
+    return { key: 'd' + i, ext_name: it.name || '', ext_qty: eq, ext_unit: it.unit || '', net, vat_rate: it.vat_rate != null ? String(it.vat_rate).replace('%', '') : '',
+      product_id: m && m.product_id ? m.product_id : '', skip: !!(m && m.skip), qty: q === '' ? '' : String(q).replace('.', ','), learned: !!m };
+  });
+  const dflt = (DEL.wh || []).find(w => w.is_default) || (DEL.wh || [])[0];
+  DEL.ed = { id, lines, wh: dflt ? dflt.id : '' };
+  window.scrollTo(0, 0); render();
+}
+function delEditor(){
+  const E = DEL.ed, x = DEL.inbox.find(r => r.id === E.id); if (!x) { DEL.ed = null; return ''; }
+  const ro = x.status !== 'oczekuje', dis = ro ? 'disabled' : '';
+  const sumNet = E.lines.filter(l => !l.skip).reduce((s, l) => s + (+l.net || 0), 0);
+  return `<div class="mtp"><div class="head"><div><button class="btn sm ghost" data-act="del-close">← Lista dostaw</button>
+      <h1 style="margin-top:6px">${esc(x.seller || '')} <span class="small muted" style="font-weight:400">${esc(x.invoice_number || '')}</span></h1>
+      <p class="sub">Faktura z ${esc(x.inv_date || '–')}${x.sale_date ? ' · sprzedaż ' + esc(x.sale_date) : ''} · netto ${x.amount_net != null ? fMoney(x.amount_net) : '–'} · brutto <b>${x.amount_gross != null ? fMoney(x.amount_gross) : '–'}</b>${ro ? ` · <b>${x.status === 'zatwierdzona' ? 'przyjęta na magazyn' : 'odrzucona'}</b> (${esc(x.decided_by_name || '')})` : ''}</p></div>
+    ${!ro ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn ghost" data-act="del-reject" style="color:var(--red)">Odrzuć</button><button class="btn pri" data-act="del-approve" ${DEL.busy ? 'disabled' : ''}>✓ Zatwierdź i przyjmij na magazyn</button></div>`
+      : x.status === 'odrzucona' ? '<button class="btn" data-act="del-restore">Przywróć do sprawdzenia</button>' : ''}</div>
+  ${!ro ? `<div class="panel" style="padding:12px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label class="l small" style="min-width:240px">Przyjmij na magazyn
+      <select data-delw="1">${(DEL.wh || []).map(w => `<option value="${w.id}" ${w.id === E.wh ? 'selected' : ''}>${esc(w.name)}</option>`).join('') || '<option value="">— brak magazynów (Magazyn towarów) —</option>'}</select></label>
+    <p class="small muted" style="margin:0;max-width:560px">Przy każdej pozycji wybierz nasz produkt (albo „nie towar”, np. transport). Program zapamięta to dla tego dostawcy — następnym razem przypisze sam. Ilość możesz poprawić po zważeniu.</p></div>` : ''}
+  <div class="tw"><table><thead><tr><th>Pozycja na fakturze</th><th class="num">Ilość z faktury</th><th class="num">Netto</th><th>Nasz asortyment</th><th class="num" style="width:120px">Przyjmujemy</th><th class="num">Cena / j.m.</th><th style="width:34px"></th></tr></thead><tbody>
+    ${E.lines.map(l => { const p = l.product_id ? prodById(l.product_id) : null, u = p ? defUnit(p) : '', q = delNum(l.qty), pr = q > 0 ? l.net / q : 0;
+      return `<tr style="${l.skip ? 'opacity:.55' : ''}"><td>${l.ext_name ? `<b>${esc(l.ext_name)}</b>` : `<input data-dell="${l.key}:ext_name" value="" placeholder="opis pozycji" ${dis}>`}${l.learned && !ro ? ' <span class="pill p-green" style="font-size:10px" title="Przypisanie zapamiętane z poprzednich dostaw">zapamiętane</span>' : ''}</td>
+        <td class="num">${l.ext_qty ? (+l.ext_qty).toLocaleString('pl-PL', { maximumFractionDigits: 3 }) + ' ' + esc(l.ext_unit) : '–'}</td>
+        <td class="num">${l.ext_name || l.net ? fMoney(l.net) : `<input data-dell="${l.key}:net" inputmode="decimal" style="text-align:right;width:100px" ${dis}>`}</td>
+        <td>${l.skip ? '<span class="muted">nie towar — pomijamy</span>' : `<select data-dellc="${l.key}:product_id" ${dis} style="min-width:220px">${mtProdOptions(l.product_id)}</select>`}</td>
+        <td>${l.skip ? '' : `<div class="row" style="gap:4px;flex-wrap:nowrap"><input data-dell="${l.key}:qty" inputmode="decimal" value="${esc(l.qty)}" ${dis} style="text-align:right;min-width:80px"><span class="small muted">${u}</span></div>`}</td>
+        <td class="num small" data-delp="${l.key}">${!l.skip && pr ? fPrice4(pr) + (u ? '/' + u : '') : ''}</td>
+        <td>${!ro ? `<button type="button" class="btn sm ghost" data-act="del-skip" data-k="${l.key}" title="${l.skip ? 'To jednak towar' : 'Nie towar (np. transport, kaucja) — pomiń'}">${l.skip ? '↺' : '⊘'}</button>` : ''}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td>${!ro ? '<button type="button" class="btn sm" data-act="del-ladd">+ Dodaj pozycję ręcznie</button>' : ''}</td><td></td><td class="num"><b>${fMoney(sumNet)}</b></td><td colspan="4" class="small muted">wartość przyjmowanego towaru (netto)</td></tr></tfoot></table></div>
+  ${!(x.items || []).length && !ro ? '<p class="small" style="color:var(--amber)">Ta faktura nie ma pozycji (dodano ją bez pliku XML). Wgraj XML w „Fakturach wspólnych” albo dodaj pozycje ręcznie.</p>' : ''}</div>`;
+}
+async function delApprove(){
+  const E = DEL.ed, x = DEL.inbox.find(r => r.id === E.id);
+  if (!E.wh) throw new Error('Wybierz magazyn.');
+  const bad = E.lines.filter(l => !l.skip && (!l.product_id || !(delNum(l.qty) > 0)) && (l.ext_name || l.net));
+  if (bad.length) throw new Error('Uzupełnij: ' + bad.map(l => l.ext_name || 'pozycja ręczna').join(', ') + ' — wybierz produkt i ilość albo oznacz „nie towar” (⊘).');
+  const lines = E.lines.filter(l => l.skip ? l.ext_name : (l.product_id && delNum(l.qty) > 0)).map(l => {
+    if (l.skip) return { ext_name: l.ext_name, skip: true };
+    const p = prodById(l.product_id), q = delNum(l.qty), uInv = delUnit(l.ext_unit), uOur = defUnit(p);
+    const factor = l.ext_qty > 0 && uInv && uInv !== uOur ? q / l.ext_qty : 1;   // przelicznik zapamiętujemy tylko przy innej jednostce (np. szt → kg)
+    return { ext_name: l.ext_name, ext_qty: l.ext_qty || null, product_id: l.product_id, qty: +q.toFixed(3), price_net: +(q > 0 ? l.net / q : 0).toFixed(4), vat_rate: l.vat_rate || null, factor: +factor.toFixed(6) };
+  });
+  const n = lines.filter(l => !l.skip).length;
+  if (!(await confirmBox('Przyjąć dostawę na magazyn?', `${n} ${plPL(n, 'pozycja', 'pozycje', 'pozycji')} od ${x.seller} trafi na stan magazynu (dokument PZ). Przypisania zostaną zapamiętane.`, 'Przyjmij'))) return;
+  DEL.busy = true; render();
+  try { await db.rpc('del_approve', { p_id: E.id, p_wh: E.wh, p_lines: lines }); DEL.ed = null; MT.d = null; toast('Dostawa przyjęta na magazyn (PZ).'); }
+  finally { DEL.busy = false; render(); }
+}
+const DEL_ACTS = {
+  'del-tab'(el){ DEL.tab = el.dataset.k; render(); },
+  async 'del-reload'(){ DEL.err = ''; DEL.wh = null; render(); },
+  'del-open'(el){ delOpen(el.dataset.id); },
+  'del-close'(){ DEL.ed = null; render(); },
+  'del-skip'(el){ const l = DEL.ed.lines.find(x => x.key === el.dataset.k); if (l) { l.skip = !l.skip; S.keepScroll = true; render(); } },
+  'del-ladd'(){ DEL.ed.lines.push({ key: 'm' + Date.now(), ext_name: '', ext_qty: 0, ext_unit: '', net: 0, vat_rate: '5', product_id: '', skip: false, qty: '', learned: false }); S.keepScroll = true; render(); },
+  async 'del-approve'(){ await delApprove(); },
+  async 'del-reject'(){ const E = DEL.ed;
+    modal({ title: 'Odrzucić dostawę?', submit: 'Odrzuć', body: '<div class="f"><label class="l full">Powód (opcjonalnie)<input name="note" placeholder="np. faktura za usługę, duplikat"></label><p class="full small muted" style="margin:0">Towar nie wejdzie na magazyn. Dostawę można później przywrócić.</p></div>',
+      onSubmit: async d => { await db.rpc('del_reject', { p_id: E.id, p_note: d.note || '' }); closeModal(); DEL.ed = null; toast('Odrzucono.'); render(); } }); },
+  async 'del-restore'(){ await db.rpc('del_restore', { p_id: DEL.ed.id }); toast('Przywrócono do sprawdzenia.'); const id = DEL.ed.id; await delLoadBase(); delOpen(id); },
+  async 'del-sup-toggle'(el){ const x = DEL.sup.find(s => s.id === el.dataset.id); if (!x) return; await db.update('del_suppliers', x.id, { active: x.active === false }); render(); },
+  'del-maps'(el){ const k = el.dataset.k, ms = (DEL.map || []).filter(m => m.supplier_key === k).sort((a, b) => String(a.ext_name).localeCompare(String(b.ext_name), 'pl'));
+    modal({ title: 'Zapamiętane przypisania', wide: true, body: `<div class="tw"><table><thead><tr><th>Nazwa u dostawcy</th><th>Nasz asortyment</th><th class="num">Przelicznik</th><th></th></tr></thead><tbody>
+      ${ms.map(m => `<tr><td>${esc(m.ext_name || m.ext_key)}</td><td>${m.skip ? '<span class="muted">nie towar</span>' : esc(m.product_id ? (prodById(m.product_id) || {}).name || '?' : '–')}</td><td class="num">${+m.factor !== 1 ? (+m.factor).toLocaleString('pl-PL', { maximumFractionDigits: 4 }) : '–'}</td>
+        <td style="text-align:right"><button type="button" class="btn sm ghost" data-act="del-map-del" data-id="${m.id}" data-k="${esc(k)}" style="color:var(--red)">Zapomnij</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted">„Zapomnij” — przy następnej dostawie tę pozycję trzeba będzie przypisać od nowa.</p>` }); },
+  async 'del-map-del'(el){ await db.remove('del_item_map', el.dataset.id); DEL.map = DEL.map.filter(m => m.id !== el.dataset.id); closeModal(); A['del-maps']({ dataset: { k: el.dataset.k } }); },
+  // w „Fakturach wspólnych”: zdefiniuj sprzedawcę jako dostawcę towaru
+  async 'sh-supplier'(el){
+    const s = SH.list.find(x => String(x._id) === el.dataset.id); if (!s) return;
+    const k = delKey(s); if (!k) { toast('Ta faktura nie ma NIP ani nazwy sprzedawcy.', 'warn'); return; }
+    try { if (!DEL.sup) await delLoadBase(); } catch(e){ toast('Najpierw administrator musi uruchomić migracja-dostawy-z-faktur.sql w Supabase.', 'warn'); return; }
+    const ex = DEL.sup.find(x => x.supplier_key === k);
+    if (ex && ex.active !== false) { if (!(await confirmBox(`${s.seller}: przestać traktować jako dostawcę towaru?`, 'Nowe faktury od tego sprzedawcy przestaną trafiać do „Dostaw z faktur”. Zapamiętane przypisania asortymentu zostaną.', 'Przestań'))) return;
+      await db.update('del_suppliers', ex.id, { active: false }); DEL.sup = await db.list('del_suppliers'); render(); return; }
+    if (!(await confirmBox(`${s.seller} — dostawca towaru?`, 'Ta faktura i wszystkie kolejne od tego sprzedawcy trafią do „Dostaw z faktur”: pracownik z uprawnieniem „Dostawy” sprawdzi pozycje, przypisze je do naszego asortymentu i przyjmie towar na magazyn. Faktura zostanie przypisana do DRÓB.', 'Tak, dostawca towaru'))) return;
+    if (ex) await db.update('del_suppliers', ex.id, { active: true, first_shared_id: String(s._id) });
+    else await db.insert('del_suppliers', { supplier_key: k, nip: finDigits(s.seller_nip) || null, name: s.seller || k, first_shared_id: String(s._id), active: true, created_by_name: shWho(), created_at: new Date().toISOString() });
+    DEL.sup = await db.list('del_suppliers'); DEL.inbox = await db.list('del_inbox');
+    const n = await delIngest(SH.list); await shEnsureCosts(); await shSync();
+    toast(n ? 'Faktura trafiła do „Dostaw z faktur”.' : 'Zapisano dostawcę towaru.'); render();
+  }
+};
+// lokalnie (bez Supabase) — te same operacje co funkcje w bazie
+Object.assign(LocalRpc, {
+  async del_warehouses(){ const set = (await db.list('mt_settings')).find(x => x.id === 'firma'), d = set && set.data && set.data.warehouse_id;
+    return (await db.list('mt_warehouses')).filter(w => w.active !== false).sort((a, b) => (a.position || 0) - (b.position || 0)).map(w => ({ id: w.id, name: w.name, is_default: w.id === d })); },
+  async del_approve({ p_id, p_wh, p_lines }){
+    const r = await db.get('del_inbox', p_id); if (!r || r.status !== 'oczekuje') throw new Error('Ta dostawa jest już rozpatrzona.');
+    const ls = (p_lines || []).filter(l => !l.skip && l.product_id && +l.qty > 0); if (!ls.length) throw new Error('Przypisz przynajmniej jedną pozycję do naszego asortymentu (z ilością).');
+    const y = +String(r.sale_date || r.inv_date || ymd(new Date())).slice(0, 4), n = (await db.list('mt_docs')).filter(d => d.kind === 'PZ' && d.year === y).reduce((m, d) => Math.max(m, d.seq || 0), 0) + 1;
+    const d = await db.insert('mt_docs', { kind: 'PZ', doc_date: r.sale_date || r.inv_date || ymd(new Date()), warehouse_id: p_wh, supplier_name: r.seller, supplier_doc: r.invoice_number, supplier_doc_date: r.inv_date, due_date: r.due_date,
+      note: 'Z faktury — dostawa zatwierdzona przez ' + Auth.user.display_name, status: 'zatwierdzony', seq: n, year: y, number: `PZ/${n}/${y}`, approved_at: new Date().toISOString(), approved_by_name: Auth.user.display_name });
+    let ln = 0; for (const l of ls) await db.insert('mt_items', { doc_id: d.id, line: ++ln, product_id: l.product_id, warehouse_id: p_wh, dir: 1, qty: +l.qty, price_net: +l.price_net || 0, vat_rate: l.vat_rate || null, cost: +l.price_net || 0 });
+    const maps = await db.list('del_item_map');
+    for (const l of p_lines || []) { const k = delExtKey(l.ext_name); if (!k) continue; const ex = maps.find(m => m.supplier_key === r.supplier_key && m.ext_key === k);
+      const row = { supplier_key: r.supplier_key, ext_key: k, ext_name: l.ext_name, product_id: l.skip ? null : l.product_id, skip: !!l.skip, factor: +l.factor > 0 ? +l.factor : 1, updated_by_name: Auth.user.display_name, updated_at: new Date().toISOString() };
+      ex ? await db.update('del_item_map', ex.id, row) : await db.insert('del_item_map', row); }
+    return db.update('del_inbox', p_id, { status: 'zatwierdzona', mt_doc_id: d.id, decided_by_name: Auth.user.display_name, decided_at: new Date().toISOString() });
+  },
+  async del_reject({ p_id, p_note }){ return db.update('del_inbox', p_id, { status: 'odrzucona', note: p_note || null, decided_by_name: Auth.user.display_name, decided_at: new Date().toISOString() }); },
+  async del_restore({ p_id }){ return db.update('del_inbox', p_id, { status: 'oczekuje', note: null, decided_by_name: null, decided_at: null }); }
+});
+for (const k of Object.keys(DEL_ACTS)) ACT_PERM[k] = /^sh-/.test(k) ? 'finanse' : 'dostawy';
+Object.assign(A, DEL_ACTS);
+document.addEventListener('input', e => {
+  const t = e.target, E = DEL.ed; if (!E || !t.dataset.dell) return;
+  const [key, f] = t.dataset.dell.split(':'), l = E.lines.find(x => x.key === key); if (!l) return;
+  l[f] = f === 'net' ? delNum(t.value) : t.value;
+  const c = document.querySelector(`[data-delp="${key}"]`), q = delNum(l.qty), p = l.product_id ? prodById(l.product_id) : null;
+  if (c) c.textContent = !l.skip && q > 0 && l.net ? fPrice4(l.net / q) + (p ? '/' + defUnit(p) : '') : '';
+});
+document.addEventListener('change', e => {
+  const t = e.target, E = DEL.ed; if (!E) return;
+  if (t.dataset.delw) { E.wh = t.value; return; }
+  if (t.dataset.dellc) { const [key, f] = t.dataset.dellc.split(':'), l = E.lines.find(x => x.key === key); if (!l) return; l[f] = t.value; l.learned = false; S.keepScroll = true; render(); }
 });
 document.addEventListener('change', e => {
   const k = e.target.dataset.change;
