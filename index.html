@@ -757,6 +757,72 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 .fx .p-blue,html.gl #modal .p-blue{background:#E3EEF8;color:#1D5C9B}
 .fx .p-grey,html.gl #modal .p-grey{background:#EDF0F3;color:#5B6674;border:0}
 .fx .badge{font-size:10px}.fx .panel{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px}
+
+/* ===================== WERSJA NA TELEFON (tylko ekrany do 760 px — komputer bez zmian) ===================== */
+.mtab{display:none}
+@media (max-width:760px){
+  .main{padding:14px 12px calc(86px + env(safe-area-inset-bottom,0px))}
+  :where(body:has(.shell)) h1,html.gl :where(body:has(.shell)) h1{font-size:24px}
+  :where(body:has(.shell)) .fx h1{font-size:22px}
+  :where(body:has(.shell)) .head{gap:10px;margin-bottom:14px;align-items:stretch}
+  :where(body:has(.shell)) .head > div:first-child{flex:1 1 100%;min-width:0}
+  :where(body:has(.shell)) .head .sub{font-size:13px}
+  :where(body:has(.shell)) .panel{padding:14px}
+  :where(body:has(.shell)) .panel h2{font-size:17px}
+  /* pola formularzy: 16 px, żeby iPhone nie powiększał ekranu przy wpisywaniu */
+  :where(body:has(.shell)) input:not([type=checkbox]):not([type=radio]):not([type=range]),:where(body:has(.shell)) select,:where(body:has(.shell)) textarea{font-size:16px!important}
+  :where(body:has(.shell)) .btn{min-height:38px}
+  :where(body:has(.shell)) .btn.sm{min-height:32px}
+  /* tabele: przewijanie w bok palcem, pierwsza kolumna zostaje na miejscu */
+  :where(body:has(.shell)) .tw{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  :where(body:has(.shell)) th,:where(body:has(.shell)) td{padding:8px 10px}
+  :where(body:has(.shell)) table{font-size:14px}
+  :where(body:has(.shell)) th{font-size:12px}
+  :where(body:has(.shell)) .tw:not(.omx) > table > thead > tr > :first-child,:where(body:has(.shell)) .tw:not(.omx) > table > tbody > tr > :first-child:not([colspan]),:where(body:has(.shell)) .tw:not(.omx) > table > tfoot > tr > :first-child:not([colspan]){position:sticky;left:0;z-index:2;background:var(--panel);box-shadow:1px 0 0 var(--line)}
+  :where(body:has(.shell)) .tw:not(.omx) > table > thead > tr > :first-child{background:var(--panel2)}
+  html.gl :where(body:has(.shell)) .tw:not(.omx) > table > tbody > tr > :first-child:not([colspan]),html.gl :where(body:has(.shell)) .tw:not(.omx) > table > tfoot > tr > :first-child:not([colspan]){background:rgba(255,255,255,.97)}
+  /* rzędy zakładek / filtrów-przycisków: jeden rząd przewijany w bok zamiast kilku linii */
+  :where(body:has(.shell)) .row:has(> .chip):not(:has(> input)):not(:has(> select)):not(:has(> label)){flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;margin-right:-12px;padding-right:12px}
+  :where(body:has(.shell)) .row:has(> .chip):not(:has(> input)):not(:has(> select)):not(:has(> label))::-webkit-scrollbar{display:none}
+  :where(body:has(.shell)) .row:has(> .chip) > .chip{flex:none}
+  :where(body:has(.shell)) .tabs{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  :where(body:has(.shell)) .tabs::-webkit-scrollbar{display:none}
+  :where(body:has(.shell)) .tabs > *{flex:none}
+  :where(body:has(.shell)) .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :where(body:has(.shell)) .f{grid-template-columns:minmax(0,1fr)!important}
+  :where(body:has(.shell)) .f > *{min-width:0}
+  :where(body:has(.shell)) .radios label{min-width:0}
+  :where(body:has(.shell)) .md .bd{overflow-x:hidden}
+  :where(body:has(.shell)) .md .bd .row{flex-wrap:wrap!important}
+  :where(body:has(.shell)) .md .bd .row > input{flex:1 1 140px;min-width:0}
+  :where(body:has(.shell)) td a[href^="tel:"],:where(body:has(.shell)) td.tel{white-space:nowrap}
+  :where(body:has(.shell)) .stat{padding:12px 14px}
+  :where(body:has(.shell)) .stat b{font-size:20px}
+  /* okna: wysuwane od dołu na całą szerokość */
+  :where(body:has(.shell)) .mb{align-items:flex-end;padding:0}
+  :where(body:has(.shell)) .md,:where(body:has(.shell)) .md.wide{max-width:none;border-radius:16px 16px 0 0;max-height:92vh;overflow:auto;padding-bottom:env(safe-area-inset-bottom,0px)}
+  html.gl :where(body:has(.shell)) #modal .md{border-radius:18px 18px 0 0}
+  :where(body:has(.shell)) .md header{position:sticky;top:0;z-index:3;background:inherit;padding:12px 16px}
+  html.gl :where(body:has(.shell)) #modal .md header{padding:12px 16px;background:rgba(255,255,255,.97)}
+  :where(body:has(.shell)) .md .bd,html.gl :where(body:has(.shell)) #modal .md .bd{padding:14px 16px}
+  :where(body:has(.shell)) .md footer,html.gl :where(body:has(.shell)) #modal .md footer{position:sticky;bottom:0;background:var(--panel);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+  :where(body:has(.shell)) .md footer .btn{flex:1 1 auto;min-height:44px}
+  :where(body:has(.shell)) #toast{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .shell:has(.bottombar) ~ #toast,:where(body:has(.shell)) body:has(.bottombar) #toast{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+  /* dolny pasek z najważniejszymi zakładkami */
+  .mtab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-top:1px solid var(--line);padding:4px 4px env(safe-area-inset-bottom,0px)}
+  .mtab a,.mtab button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;position:relative;border-radius:10px}
+  .mtab .ti{font-size:22px;line-height:1}
+  .mtab .ml{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mtab .on{color:var(--crate)}
+  .mtab .on .ti{transform:translateY(-1px)}
+  .mtab .badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:16px;padding:0 4px;font-size:10px}
+  .shell:has(.bottombar) .mtab,.shell.has-bbar .mtab{display:none}
+  .shell.open .mtab{display:none}
+  /* moduły magazynu / faktur */
+  :where(body:has(.shell)) .mtp .head .row{width:100%}
+  :where(body:has(.shell)) .mtp .head .row .btn{flex:1 1 auto}
+}
 </style>
 </head>
 <body>
@@ -770,7 +836,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-27a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-27b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2288,6 +2354,15 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pageshow', e => { if (e.persisted && db) render(); });
 document.addEventListener('focusout', () => setTimeout(() => { if (renderPending) { renderPending = false; scheduleRender(); } }, 50));
 
+// dolny pasek zakładek na telefonie (na komputerze ukryty) — 4 najważniejsze zakładki z dostępnych + „Więcej” (całe menu)
+const MOB_TABS = ['zamowienia', 'pojemniki', 'dostfv', 'kontrahenci', 'faktury', 'asortyment', 'trasy', 'kadry', 'finanse', 'wspolne', 'paliwo'];
+const MOB_SHORT = { zamowienia: 'Zamówienia', pojemniki: 'Pojemniki', dostfv: 'Dostawy', kontrahenci: 'Kontrahenci', faktury: 'Faktury', asortyment: 'Asortyment', trasy: 'Trasy', kadry: 'Kadry', finanse: 'Finanse', wspolne: 'Faktury wsp.', paliwo: 'Paliwo', magtow: 'Magazyn' };
+function mobTabs(nav, active, pending){
+  const have = new Set(nav.map(([k]) => k)), pick = MOB_TABS.filter(k => have.has(k)).slice(0, 4);
+  if (!pick.length) return '';
+  return `<nav class="mtab" aria-label="Najważniejsze zakładki">${pick.map(k => `<a href="#/${k}" class="${k === active ? 'on' : ''}"><i class="ti ti-${NAV_ICON[k] || 'point'}"></i><span class="ml">${MOB_SHORT[k] || k}</span>${k === 'pojemniki' && pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</a>`).join('')}
+    <button type="button" data-act="menu" class="${pick.includes(active) ? '' : 'on'}" aria-label="Całe menu"><i class="ti ti-menu-2"></i><span class="ml">Więcej</span></button></nav>`;
+}
 async function render(){
   if (rendering) { renderPending = true; return; }
   rendering = true;
@@ -2332,11 +2407,12 @@ async function render(){
           ${can('magazyn') && 'Notification' in window && Notification.permission === 'default' ? '<button class="btn sm" data-act="notif-perm" style="margin-top:6px">🔔 Włącz powiadomienia</button>' : ''}
           <p style="margin:10px 0 0">${db.kind === 'local' ? 'Dane zapisane w tej przeglądarce' : 'Dane w chmurze (Supabase)'}</p></div>
       </aside>
-      <main class="main">${pojSec ? pojBar(pojSec, pending) : ''}${target && !['zamowienia', 'zamowienie'].includes(target) ? approvalsHtml() : ''}${await fn(arg)}</main></div>`;
+      <main class="main">${pojSec ? pojBar(pojSec, pending) : ''}${target && !['zamowienia', 'zamowienie'].includes(target) ? approvalsHtml() : ''}${await fn(arg)}</main>${mobTabs(nav, active, pending)}</div>`;
     // kierowca biuro: ekran kierowcy wewnątrz aplikacji — te same funkcje co na linku
     if (target === 'moj' && S.myToken) { DRV.host = $('#drvhost'); await renderDriver(S.myToken); } else DRV.host = null;
     { const on = $('.mod .tabs a.on'), m = $('.mod .tabs'); if (on && m && m.scrollWidth > m.clientWidth) m.scrollLeft = on.offsetLeft - m.offsetLeft - 40; }
     fitOmx();
+    { const sh = $('.shell'); if (sh) sh.classList.toggle('has-bbar', !!sh.querySelector('.main .bottombar')); }
     if (wasOpen) $('.shell').classList.remove('open');
     if (S.keepScroll) window.scrollTo(0, y);
     S.keepScroll = false;
