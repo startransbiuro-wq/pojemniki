@@ -4838,6 +4838,10 @@ async function pgFinance(){
     catch(e){ return `<div class="head"><div><h1>Finanse</h1></div></div><div class="panel"><p><b>Nie udało się wczytać danych.</b> ${esc(e.message)}</p><p class="small muted">Jeśli to pierwsze uruchomienie, uruchom w Supabase → SQL Editor plik migracja-finanse.sql.</p></div>`; }
   }
   try { if (!SH.list) await shLoad(); await shSync(); } catch(e){}
+  { // faktury z KSeF (mają nr KSeF albo pobrano je automatycznie) same dostają znacznik „KSeF”; ręczny wybór (ksef_manual) ma pierwszeństwo
+    const need = FIN.costs.filter(c => !c.ksef && !c.ksef_manual && (c.ksef_number || c.ksef_auto));
+    if (need.length) { const upd = need.map(c => ({ ...c, ksef: true })); FIN.costs = FIN.costs.map(c => upd.find(u => u.id === c.id) || c); try { await FinStore.put(upd); } catch(e){ console.warn('ksef auto', e); } }
+  }
   const list = finMonthCosts(), F = FIN.f, er = FIN.eur, tab = FIN.tab;
   const sum = k => list.reduce((s, c) => { const a = +c[k] || 0; (c.currency || 'PLN') === 'EUR' ? s.eur += a : s.pln += a; return s; }, { eur: 0, pln: 0 });
   const net = sum('amount_net'), gross = sum('amount_gross');
@@ -4937,7 +4941,8 @@ function finCostForm(c){
     onSubmit: async x => {
       const item = { ...(c || {}), date: x.date, category: (x.category || '').trim(), seller: x.seller.trim(), invoice_number: x.invoice_number.trim(),
         amount_net: x.amount_net, vat_rate: x.vat_rate, amount_gross: x.amount_gross, currency: x.currency || 'PLN', description: x.description.trim() || ((c && c.items && c.items.length) ? finAutoDesc(c) : ''),
-        ksef_number: x.ksef_number.trim().toUpperCase(), paid: !!x.paid, paid_date: x.paid ? (x.paid_date || (c && c.paid_date) || finToday()) : '', ksef: !!x.ksef || !!x.ksef_number.trim(), type: x.type || FIN.tab, ...doc };
+        ksef_number: x.ksef_number.trim().toUpperCase(), paid: !!x.paid, paid_date: x.paid ? (x.paid_date || (c && c.paid_date) || finToday()) : '', ksef: false, type: x.type || FIN.tab, ...doc };
+      { const ch = !!c && !!x.ksef !== !!c.ksef; item.ksef = !!x.ksef || (!ch && !(c && c.ksef_manual) && !!item.ksef_number); if (ch) item.ksef_manual = true; }
       if (!item.date) throw new Error('Wpisz datę.');
       if (item.amount_gross === '' && item.amount_net === '') throw new Error('Wpisz kwotę.');
       if (isNew) { const d = finFindDup(item, FIN.costs);
@@ -5063,7 +5068,7 @@ const SH_URL = 'https://kykwfzjpkhrmsiovxlae.supabase.co';
 const SH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5a3dmempwa2hybXNpb3Z4bGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTY1NzMsImV4cCI6MjA5NzI3MjU3M30.tlFy0eMAS5g-XHFeugYGKyAPl-qhlotGyX_DXLCRcpc';
 const SH_H = { 'Content-Type': 'application/json', apikey: SH_KEY, Authorization: 'Bearer ' + SH_KEY };
 const SH_OWN = { transport: 'Transport', obrot: 'DRÓB' };
-const SH = { showSup: prefs.get('shSup') === '1', list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null };
+const SH = { showSup: prefs.get('shSup') === '1', list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null, ks: null, ksBusy: false, ksMsg: '', ksStop: false, ksAutoAt: 0 };
 const shWho = () => (Auth.user && Auth.user.display_name) || '';
 const shClean = o => { const c = { ...o }; delete c._id; delete c._at; return c; };
 async function shGet(){
@@ -5084,11 +5089,42 @@ async function shUpdate(id, fn){   // najpierw aktualny rekord, żeby nie nadpis
   if (!r.ok) throw new Error('Zapis nie powiódł się (HTTP ' + r.status + ').');
   return next;
 }
+// ── KSeF → wspólna lista (Edge Function w bazie STAR-TRANS; token KSeF jest tylko w sekretach Supabase) ──
+const KS_FN = SH_URL + '/functions/v1/smart-function';
+async function ksStatus(){ try { const r = await fetch(SH_URL + '/rest/v1/ksef_state?id=eq.status&select=data', { headers: SH_H, cache: 'no-store' }); if (!r.ok) return { missing: true }; const j = await r.json(); return j[0] ? j[0].data : {}; } catch(e){ return null; } }
+async function ksRun(body){
+  const r = await fetch(KS_FN, { method: 'POST', headers: SH_H, body: JSON.stringify(body || {}) });
+  if (r.status === 404) throw new Error('Funkcja KSeF nie jest jeszcze wdrożona w Supabase STAR-TRANS.');
+  const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) throw new Error('HTTP ' + r.status); return j;
+}
+function ksWhen(iso){ if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }); }
+function ksSetMsg(t){ SH.ksMsg = t; const el = document.getElementById('sh-ksmsg'); if (el) el.textContent = t; }
+async function ksSync(force, mo){
+  if (SH.ksBusy) return;
+  SH.ksBusy = true; SH.ksStop = false; ksSetMsg(''); if (location.hash.startsWith('#/wspolne')) render();
+  let tAdd = 0, tEnr = 0;
+  try {
+    for (let n = 0; n < 60; n++) {
+      const j = await ksRun(force ? (mo ? { force: true, month: mo } : { force: true }) : {});
+      if (j.skipped) { ksSetMsg(j.skipped === 'running' ? 'Synchronizacja z KSeF już trwa.' : ''); break; }
+      if (j.error) { ksSetMsg(j.error); break; }
+      tAdd += j.added || 0; tEnr += j.enriched || 0;
+      const sum = 'KSeF' + (mo ? ' (' + mo + ')' : '') + ': ' + (tAdd ? 'dodano ' + tAdd + ' nowych faktur' : 'brak nowych faktur') + (tEnr ? ', uzupełniono ' + tEnr : '');
+      SH.ks = await ksStatus(); await shLoad(); try { await shSync(); } catch(e){}
+      if (j.errors && j.errors.length) { ksSetMsg('KSeF: ' + j.errors[0]); break; }
+      if (!mo || !j.pending || SH.ksStop) { ksSetMsg(sum + (j.pending ? ' — jeszcze ' + j.pending + ' do pobrania, kliknij ponownie za chwilę' : '') + '.'); break; }
+      const wait = window.__KS_WAIT || 65;
+      for (let sec = wait; sec > 0 && !SH.ksStop; sec--) { ksSetMsg(sum + ' — jeszcze ' + j.pending + ' do pobrania, następna partia za ' + sec + ' s'); await new Promise(r => setTimeout(r, 1000)); }
+      if (SH.ksStop) { ksSetMsg(sum + ' — zatrzymano, jeszcze ' + j.pending + ' do pobrania.'); break; }
+    }
+  } catch(e){ ksSetMsg(e.message || 'Błąd synchronizacji z KSeF'); }
+  SH.ksBusy = false; if (location.hash.startsWith('#/wspolne')) render();
+}
 async function shLoad(){ try { SH.list = await shGet(); SH.err = ''; } catch(e){ SH.err = e.message || 'błąd'; if (!SH.list) SH.list = []; } }
 function shCostFrom(s){
   return { id: finId(), shared_id: s._id, date: s.date || '', category: s.category || '', seller: s.seller || '', invoice_number: s.invoice_number || '',
     amount_net: s.amount_net, vat_rate: s.vat_rate, amount_gross: s.amount_gross, currency: s.currency || 'PLN', description: s.description || '',
-    type: 'realne', paid: !!s.paid, ksef: !!(s.ksef || s.ksef_number), ...(s.ksef_number ? { ksef_number: s.ksef_number } : {}), ...(s.seller_nip ? { seller_nip: s.seller_nip } : {}),
+    type: 'realne', paid: !!s.paid, ksef: !!(s.ksef || s.ksef_number || s.ksef_auto), ...(s.ksef_auto ? { ksef_auto: true } : {}), ...(s.ksef_number ? { ksef_number: s.ksef_number } : {}), ...(s.seller_nip ? { seller_nip: s.seller_nip } : {}),
     ...(s.items && s.items.length ? { items: s.items } : {}), ...(s.due_date ? { due_date: s.due_date } : {}), ...(s.sale_date ? { sale_date: s.sale_date } : {}) };
 }
 // Uzgadnianie: faktury przypisane do nas → koszty; zmiana/usunięcie → koszt znika; status zapłaty z kosztu → wspólna lista
@@ -5103,7 +5139,7 @@ async function shSync(){
       if (linked) { if (!!linked.paid !== !!s.paid) push.push([s, linked]); continue; }
       if (SH.made.has(s._id)) continue; SH.made.add(s._id);
       const dup = finFindDup(s, FIN.costs.filter(c => !c.shared_id));
-      if (dup) { link.push({ ...dup, shared_id: s._id }); if (!!dup.paid !== !!s.paid) push.push([s, dup]); } else toAdd.push(shCostFrom(s));
+      if (dup) { link.push({ ...dup, shared_id: s._id, ...(!dup.ksef_manual && (s.ksef || s.ksef_number || s.ksef_auto) ? { ksef: true, ...(!dup.ksef_number && s.ksef_number ? { ksef_number: s.ksef_number } : {}) } : {}) }); if (!!dup.paid !== !!s.paid) push.push([s, dup]); } else toAdd.push(shCostFrom(s));
     }
     FIN.costs.forEach(c => { if (!c.shared_id) return; const s = byId.get(c.shared_id); if (s && (s.deleted || s.owner !== SH_ME)) drop.push(c); });
     const put = [...toAdd, ...link];
@@ -5138,8 +5174,11 @@ async function pgShared(){
   try { if (!DEL.sup) await delLoadBase(); await delIngest(SH.list); } catch(e){ DEL.sup = DEL.sup || null; }   // faktury dostawców towaru → „Dostawy z faktur”
   await shEnsureCosts();
   await shSync();
+  if (SH.ks === null) { SH.ks = await ksStatus(); }
+  if (SH.ks && !SH.ks.missing && !SH.ksBusy && SH.ks.at && Date.now() - Date.parse(SH.ks.at) > 10 * 60e3 && Date.now() - SH.ksAutoAt > 10 * 60e3) { SH.ksAutoAt = Date.now(); ksSync(false); }   // wejście na zakładkę: odśwież w tle, jeśli ostatnia synchronizacja jest starsza niż 10 min
   clearInterval(SH.timer); SH.timer = setInterval(async () => {
     if (!/^#\/wspolne/.test(location.hash) || document.hidden || $('#modal').innerHTML) return;
+    if (!SH.ksBusy && SH.ks && !SH.ks.missing && SH.ks.at && Date.now() - Date.parse(SH.ks.at) > 60 * 60e3 && Date.now() - SH.ksAutoAt > 10 * 60e3) { SH.ksAutoAt = Date.now(); ksSync(false); }   // karta otwarta dłużej: co godzinę
     await shLoad(); try { if (DEL.sup) await delIngest(SH.list); } catch(e){} await shSync(); render();
   }, 15000);
   const live = (SH.list || []).filter(s => !s.deleted), inMonth = live.filter(s => (s.date || '').startsWith(SH.month));
@@ -5159,15 +5198,17 @@ async function pgShared(){
       <td style="font-family:monospace;font-size:11px">${esc(s.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${shMoney(s.amount_net)}</td>
       <td class="num" style="white-space:nowrap"><b>${shMoney(s.amount_gross)} ${s.currency === 'EUR' ? '€' : 'zł'}</b></td>
-      <td><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup && SH.showSup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div>
-        ${s.owner && s.owner_by ? `<div class="small muted" style="font-size:10px;margin-top:2px">przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}</div>` : ''}</td>
+      <td ${s.owner && s.owner_by ? `title="przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}"` : ''}><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup && SH.showSup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div></td>
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
       <td><button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button></td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
   return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar sh-up"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i DRÓB. Przypisanie, status i usuwanie działają u obojga.</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+      ${SH.ks && !SH.ks.missing ? `<button class="btn pri" data-testid="sh-ksef" data-act="sh-ksef" ${SH.ksBusy ? 'disabled' : ''} style="background:#0E7C66" title="Pobierz z KSeF faktury zakupowe wystawione w miesiącu ${esc(SH.month)} (zmień miesiąc strzałkami na liście)">${SH.ksBusy ? '⟳ KSeF…' : '☁ Pobierz z KSeF (' + esc(SH.month) + ')'}</button>` : ''}
+      ${SH.ksBusy ? `<button class="btn" data-testid="sh-ksef-stop" data-act="sh-ksef-stop" title="Zatrzymaj pobieranie kolejnych partii">■ Zatrzymaj</button>` : ''}
       <button class="btn" data-act="sh-refresh" title="Odśwież">⟳</button></div></div>
+    ${SH.ks && !SH.ks.missing ? `<div class="fx-note" data-testid="sh-ksef-status" style="margin:-4px 4px 8px;${SH.ks.ok === false ? 'color:var(--red)' : ''}">☁ KSeF: ${SH.ks.at ? 'ostatnia synchronizacja ' + esc(ksWhen(SH.ks.at)) + (SH.ks.ok === false ? ' — BŁĄD: ' + esc((SH.ks.errors && SH.ks.errors[0]) || 'nieznany') : (SH.ks.added ? ' · dodano ' + SH.ks.added : '')) + ' · automatycznie co godzinę' : 'jeszcze nie uruchomiono'}<span id="sh-ksmsg" data-testid="sh-ksef-msg" style="margin-left:8px;color:var(--green)">${esc(SH.ksMsg)}</span></div>` : ''}
     ${SH.err ? `<div class="fx-card" data-testid="sh-err" style="border-color:var(--red);color:var(--red);font-size:12px">${esc(SH.err)}</div>` : ''}
     ${SH.msg ? `<div class="fx-card" style="color:var(--green);font-size:12px">${esc(SH.msg)}</div>` : ''}
     <div class="fx-card"><div class="row shf" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
@@ -5214,6 +5255,8 @@ const SH_ACTS = {
     Object.assign(s, { deleted: true }); render();
     try { await shUpdate(s._id, () => ({ deleted: true, deleted_by: shWho(), deleted_at: new Date().toISOString() })); await shEnsureCosts(); await shSync(); } catch(e){ toast('Nie udało się usunąć: ' + e.message, 'warn'); await shLoad(); }
     render(); },
+  async 'sh-ksef'(){ await ksSync(true, SH.month); },
+  'sh-ksef-stop'(){ SH.ksStop = true; },
   async 'sh-refresh'(){ DEL.sup = null; await shLoad(); await shSync(); SH.msg = ''; render(); },
   'sh-mon'(el){ let [y, m] = SH.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } SH.month = y + '-' + String(m).padStart(2, '0'); SH.msg = ''; render(); },
   'sh-fo'(el){ SH.fOwner = el.dataset.k; render(); },
@@ -5238,7 +5281,7 @@ const FIN_ACTS = {
       extra: c.paid ? `<button type="button" class="btn bad" data-act="fin-unpay" data-id="${c.id}" style="margin-right:auto">${book ? 'Cofnij rozliczenie' : 'Cofnij zapłatę'}</button>` : '',
       onSubmit: async x => { if (!x.date) throw new Error('Wybierz datę.'); closeModal(); await finToggle(c.id, () => ({ paid: true, paid_date: x.date })); } }); },
   async 'fin-unpay'(el){ closeModal(); await finToggle(el.dataset.id, () => ({ paid: false, paid_date: '' })); },
-  async 'fin-ksef'(el){ await finToggle(el.dataset.id, c => ({ ksef: !c.ksef })); },
+  async 'fin-ksef'(el){ await finToggle(el.dataset.id, c => ({ ksef: !c.ksef, ksef_manual: true })); },
   async 'fin-acc'(el){ await finToggle(el.dataset.id, c => ({ also_accountant: !c.also_accountant })); },
   async 'fin-only-acc'(el){ if (!confirm('Przenieść ten koszt tylko do kosztów księgowych? Zniknie z kosztów realnych.')) return; await finToggle(el.dataset.id, () => ({ type: 'księgowe', also_accountant: false })); },
   'fin-open'(el){ const id = el.dataset.id; FIN.open.has(id) ? FIN.open.delete(id) : FIN.open.add(id); S.keepScroll = true; render(); },
