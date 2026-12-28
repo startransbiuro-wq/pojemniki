@@ -4853,8 +4853,8 @@ async function pgFinance(){
   const rows = list.map(c => { const open = FIN.open.has(c.id), hasDet = (c.items && c.items.length) || c.ksef_number || finOwnDesc(c);
     return `<tr>
       <td style="width:26px;padding-right:0">${hasDet ? `<button class="btn sm ghost" data-act="fin-open" data-id="${c.id}" title="${open ? 'Zwiń' : 'Pokaż szczegóły faktury'}" style="padding:2px 6px">${open ? '▴' : '▾'}</button>` : ''}</td>
-      <td style="white-space:nowrap">${esc(c.date || '')}</td>
-      <td>${esc(c.seller || '–')} <button class="pill ${c.ksef ? 'p-green' : 'p-grey'}" style="border:0;cursor:pointer;font-size:9px;padding:1px 6px;margin-left:4px;${c.ksef ? '' : 'opacity:.55'}" data-act="fin-ksef" data-id="${c.id}" data-testid="fin-ksef-pill" title="${c.ksef ? 'Faktura jest w KSeF — kliknij, aby odznaczyć' : 'Brak w KSeF — kliknij, aby zaznaczyć'}">${c.ksef ? '✓ KSeF' : 'KSeF'}</button></td>
+      <td style="white-space:nowrap">${esc(c.date || '')} <button class="pill ${c.ksef ? 'p-green' : 'p-grey'}" style="border:0;cursor:pointer;font-size:9px;padding:1px 6px;margin-left:6px;display:inline-block;min-width:46px;text-align:center;${c.ksef ? '' : 'opacity:.55'}" data-act="fin-ksef" data-id="${c.id}" data-testid="fin-ksef-pill" title="${c.ksef ? 'Faktura jest w KSeF — kliknij, aby odznaczyć' : 'Brak w KSeF — kliknij, aby zaznaczyć'}">${c.ksef ? '✓ KSeF' : 'KSeF'}</button></td>
+      <td>${esc(c.seller || '–')}</td>
       <td style="font-family:monospace;font-size:11px">${esc(c.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${c.amount_net !== '' && c.amount_net != null ? fMoney(c.amount_net, c.currency) : '–'}</td>
       <td class="num" style="white-space:nowrap"><b>${fMoney(c.amount_gross, c.currency)}</b></td>
