@@ -859,7 +859,10 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
   :where(body:has(.shell)) .sh-up{display:none!important}
   :where(body:has(.shell)) .shf{display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px!important;align-items:stretch!important}
   :where(body:has(.shell)) .shf > [data-act="sh-mon"]{padding:0;min-height:44px;font-size:20px}
-  :where(body:has(.shell)) .shf > input[type=month]{width:100%!important;min-height:44px;text-align:center;padding:6px}
+  :where(body:has(.shell)) .shf > input[type=month]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%!important;min-width:0!important;max-width:100%!important;min-height:44px;text-align:center;padding:6px;background:var(--panel)}
+  :where(body:has(.shell)) .shf > input[type=month]::-webkit-date-and-time-value{text-align:center}
+  :where(body:has(.shell)) .shf > *{min-width:0}
+  :where(body:has(.shell)) .main{overflow-x:clip}
   :where(body:has(.shell)) .shf-chips{display:flex;grid-column:1/-1;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -2px;padding:2px}
   :where(body:has(.shell)) .shf-chips::-webkit-scrollbar{display:none}
   :where(body:has(.shell)) .shf-chips > .chip{flex:none}
@@ -891,7 +894,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28d';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28e';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
