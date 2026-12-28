@@ -4827,7 +4827,7 @@ function finMonthCosts(){
       if (F.q) { const q = F.q.toLowerCase(); if (![c.seller, c.description, c.invoice_number].some(x => String(x || '').toLowerCase().includes(q))) return false; }
       if (F.min !== '' && (+c.amount_gross || 0) < +F.min) return false; if (F.max !== '' && (+c.amount_gross || 0) > +F.max) return false;
       return true; })
-    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created_at || '').localeCompare(a.created_at || ''));
 }
 async function pgFinance(){
   if (FIN.user !== (Auth.user && Auth.user.id)) { FIN.costs = null; FIN.user = Auth.user && Auth.user.id; }
@@ -4851,7 +4851,7 @@ async function pgFinance(){
   const nAct = [F.paid, F.ksef, F.cat, F.q, F.min, F.max].filter(x => x !== '').length;
   const pill = (on, a, b, act, id, tone) => `<button class="pill ${on ? 'p-' + (tone || 'green') : 'p-grey'}" style="border:0;cursor:pointer" data-act="${act}" data-id="${id}">${on ? a : b}</button>`;
   const rows = list.map(c => { const open = FIN.open.has(c.id), hasDet = (c.items && c.items.length) || c.ksef_number || finOwnDesc(c);
-    return `<tr>
+    return `<tr ${hasDet ? `data-rowopen="fin" data-id="${c.id}" style="cursor:pointer"` : ''}>
       <td style="width:26px;padding-right:0">${hasDet ? `<button class="btn sm ghost" data-act="fin-open" data-id="${c.id}" title="${open ? 'Zwiń' : 'Pokaż szczegóły faktury'}" style="padding:2px 6px">${open ? '▴' : '▾'}</button>` : ''}</td>
       <td style="white-space:nowrap">${esc(c.date || '')} <button class="pill ${c.ksef ? 'p-green' : 'p-grey'}" style="border:0;cursor:pointer;font-size:9px;padding:1px 6px;margin-left:6px;display:inline-block;min-width:46px;text-align:center;${c.ksef ? '' : 'opacity:.55'}" data-act="fin-ksef" data-id="${c.id}" data-testid="fin-ksef-pill" title="${c.ksef ? 'Faktura jest w KSeF — kliknij, aby odznaczyć' : 'Brak w KSeF — kliknij, aby zaznaczyć'}">${c.ksef ? '✓ KSeF' : 'KSeF'}</button></td>
       <td>${esc(c.seller || '–')}</td>
@@ -5158,14 +5158,14 @@ async function shSync(){
     try { if (await shPushCosts()) changed = true; } catch(e){ console.warn('shPushCosts', e); }
     const byId = new Map(SH.list.map(s => [s._id, s])), toAdd = [], link = [], drop = [], push = [];
     for (const s of SH.list) {
-      if (s.deleted || s.owner !== SH_ME) continue;
+      if (s.deleted || s.struck || s.owner !== SH_ME) continue;
       const linked = FIN.costs.find(c => c.shared_id === s._id);
       if (linked) { if (!!linked.paid !== !!s.paid) push.push([s, linked]); continue; }
       if (SH.made.has(s._id)) continue; SH.made.add(s._id);
       const dup = finFindDup(s, FIN.costs.filter(c => !c.shared_id));
       if (dup) { link.push({ ...dup, shared_id: s._id, ...(!dup.ksef_manual && (s.ksef || s.ksef_number || s.ksef_auto) ? { ksef: true, ...(!dup.ksef_number && s.ksef_number ? { ksef_number: s.ksef_number } : {}) } : {}) }); if (!!dup.paid !== !!s.paid) push.push([s, dup]); } else toAdd.push(shCostFrom(s));
     }
-    FIN.costs.forEach(c => { if (!c.shared_id) return; const s = byId.get(c.shared_id); if (s && (s.deleted || s.owner !== SH_ME)) drop.push(c); });
+    FIN.costs.forEach(c => { if (!c.shared_id) return; const s = byId.get(c.shared_id); if (s && (s.deleted || s.struck || s.owner !== SH_ME)) drop.push(c); });
     const put = [...toAdd, ...link];
     if (put.length) { await FinStore.put(put); const m = new Map(link.map(c => [c.id, c])); FIN.costs = [...FIN.costs.map(c => m.get(c.id) || c), ...toAdd]; changed = true; }
     for (const c of drop) { await FinStore.del(c.id); FIN.costs = FIN.costs.filter(x => x.id !== c.id); changed = true; }
@@ -5211,12 +5211,13 @@ async function pgShared(){
     if (SH.fOwner === 'none' && s.owner) return false; if (SH.fOwner && SH.fOwner !== 'none' && s.owner !== SH.fOwner) return false;
     if (SH.fPaid === 'paid' && !s.paid) return false; if (SH.fPaid === 'unpaid' && s.paid) return false;
     if (SH.q) { const t = SH.q.toLowerCase(); if (![s.seller, s.invoice_number, s.description].some(x => String(x || '').toLowerCase().includes(t))) return false; }
-    return true; }).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.seller || '').localeCompare(String(b.seller || '')));
+    return true; }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b._at || '').localeCompare(String(a._at || '')) || String(a.seller || '').localeCompare(String(b.seller || '')));
+  const sums = (() => { const m = {}; let n = 0, skipped = 0; rows.forEach(s => { if (s.struck) { skipped++; return; } n++; const c = s.currency || 'PLN', o = m[c] = m[c] || { net: 0, gross: 0 }; o.net += parseFloat(s.amount_net) || 0; o.gross += parseFloat(s.amount_gross) || 0; }); return { m, n, skipped }; })();   // bez skreślonych, osobno dla każdej waluty
   const hint = shHint(live);
   const own = (s, o) => { const on = s.owner === o, col = o === 'transport' ? '#185FA5' : '#B8730A';
     return `<button class="btn sm" data-testid="sh-own-${o}" ${on ? 'title="Kliknij ponownie, aby odpiąć (nieprzypisana)"' : ''} data-act="sh-owner" data-id="${s._id}" data-o="${o}" style="padding:3px 9px;font-size:11px;font-weight:${on ? 700 : 500}${on ? ';background:' + col + ';color:#fff;border-color:' + col : ''}">${SH_OWN[o]}</button>`; };
   const body = rows.map(s => { const h = !s.owner ? hint(s) : null;
-    return `<tr data-testid="sh-row" data-owner="${s.owner || ''}" ${!s.owner ? 'style="background:rgba(224,160,48,.10)"' : ''}>
+    return `<tr data-testid="sh-row" data-owner="${s.owner || ''}" data-struck="${s.struck ? 1 : ''}" data-rowopen="sh" data-id="${s._id}" style="cursor:pointer${!s.owner ? ';background:rgba(224,160,48,.10)' : ''}${s.struck ? ';opacity:.5;text-decoration:line-through' : ''}">
       <td style="white-space:nowrap"><button class="btn sm ghost" data-testid="sh-expand" data-act="sh-open" data-id="${s._id}" title="${SH.open.has(s._id) ? 'Zwiń' : 'Pokaż pozycje faktury'}" style="padding:2px 6px">${SH.open.has(s._id) ? '▴' : '▾'}</button> ${esc(s.date || '–')}</td>
       <td>${esc(s.seller || '–')}${s.ksef_number ? ' <span class="pill p-blue" style="font-size:10px">KSeF</span>' : ''}</td>
       <td style="font-family:monospace;font-size:11px">${esc(s.invoice_number || '–')}</td>
@@ -5225,7 +5226,7 @@ async function pgShared(){
       <td ${s.owner && s.owner_by ? `title="przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}"` : ''}><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup && SH.showSup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div></td>
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
-      <td>${s.ksef_auto ? `<span data-testid="sh-locked" title="Faktura pobrana automatycznie z KSeF — zostaje na liście na stałe" style="opacity:.5;padding:2px 6px">🔒</span>` : `<button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button>`}</td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
+      <td style="white-space:nowrap;text-decoration:none"><button class="btn sm ghost" data-testid="sh-strike" data-act="sh-strike" data-id="${s._id}" title="${s.struck ? 'Przywróć fakturę (znów liczona w podsumowaniu)' : 'Skreśl — faktura nie jest księgowana i nie liczy się w podsumowaniu'}" style="padding:2px 7px;font-size:11px;margin-right:4px">${s.struck ? 'Przywróć' : 'Skreśl'}</button>${s.ksef_auto ? `<span data-testid="sh-locked" title="Faktura pobrana automatycznie z KSeF — zostaje na liście na stałe" style="opacity:.5;padding:2px 6px">🔒</span>` : `<button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button>`}</td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
   return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar sh-up"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i DRÓB. Przypisanie, status i usuwanie działają u obojga.</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
@@ -5242,7 +5243,10 @@ async function pgShared(){
       <span class="shf-chips">${[['', 'Wszystkie', cnt.all], ['none', 'Nieprzypisane', cnt.none], ['transport', SH_OWN.transport, cnt.transport], ['obrot', SH_OWN.obrot, cnt.obrot]].map(([k, l, n]) => `<button class="chip ${SH.fOwner === k ? 'on' : ''}" data-testid="sh-f-${k || 'all'}" data-act="sh-fo" data-k="${k}">${l} <b>${n}</b></button>`).join('')}<button class="chip ${SH.showSup ? 'on' : ''}" data-testid="sh-sup-toggle" data-act="sh-sup-toggle" aria-pressed="${SH.showSup ? 'true' : 'false'}" title="${SH.showSup ? 'Ukryj' : 'Pokaż'} oznaczanie dostawców towaru" style="padding:6px 10px">📦</button></span>
       <select data-change="sh-paid" style="width:auto"><option value="">Status: wszystkie</option><option value="paid" ${SH.fPaid === 'paid' ? 'selected' : ''}>Zapłacone</option><option value="unpaid" ${SH.fPaid === 'unpaid' ? 'selected' : ''}>Niezapłacone</option></select>
       <input data-input="sh-q" value="${esc(SH.q)}" placeholder="Szukaj: sprzedawca, numer…" style="flex:1;min-width:170px"></div>
-    ${rows.length ? `<div class="tw"><table data-testid="sh-table" data-mob="1,0,4"><thead><tr>${['Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', 'Właściciel', 'Status', 'Dodał(a)', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
+    ${rows.length ? `<div class="tw"><table data-testid="sh-table" data-mob="1,0,4"><thead><tr>${['Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', 'Właściciel', 'Status', 'Dodał(a)', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody>
+      <tfoot><tr data-testid="sh-sum"><td colspan="3"><b>Razem: ${sums.n} ${sums.n === 1 ? 'faktura' : 'faktur'}</b>${sums.skipped ? ` <span class="muted small">(pominięto skreślone: ${sums.skipped})</span>` : ''}</td>
+        <td class="num" style="white-space:nowrap" data-testid="sh-sum-net"><b>${Object.entries(sums.m).map(([c, o]) => `<div>${shMoney(o.net)} ${c === 'PLN' ? 'zł' : esc(c)}</div>`).join('')}</b></td>
+        <td class="num" style="white-space:nowrap" data-testid="sh-sum-gross"><b>${Object.entries(sums.m).map(([c, o]) => `<div>${shMoney(o.gross)} ${c === 'PLN' ? 'zł' : esc(c)}</div>`).join('')}</b></td><td colspan="4"></td></tr></tfoot></table></div>`
       : `<div class="panel muted" style="text-align:center">${inMonth.length ? 'Brak faktur dla wybranych filtrów.' : 'Brak faktur w tym miesiącu. Wgraj pliki z Skanie.'}</div>`}
     <p class="fx-note">Status zapłaty ustawiasz w swoim pulpicie (Finanse → Koszty). Tutaj jest tylko podgląd.</p></div></div>`;
 }
@@ -5285,11 +5289,20 @@ const SH_ACTS = {
   'sh-mon'(el){ let [y, m] = SH.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } SH.month = y + '-' + String(m).padStart(2, '0'); SH.msg = ''; render(); },
   'sh-fo'(el){ SH.fOwner = el.dataset.k; render(); },
   'sh-sup-toggle'(){ SH.showSup = !SH.showSup; prefs.set('shSup', SH.showSup ? '1' : '0'); S.keepScroll = true; render(); },
+  async 'sh-strike'(el){ const s = SH.list.find(x => x._id === el.dataset.id); if (!s) return; const on = !s.struck;
+    Object.assign(s, { struck: on }); S.keepScroll = true; render();
+    try { await shUpdate(s._id, () => ({ struck: on, struck_by: on ? shWho() : '', struck_at: on ? new Date().toISOString() : '' })); await shSync(); }
+    catch(e){ Object.assign(s, { struck: !on }); toast('Nie udało się zapisać: ' + e.message, 'warn'); }
+    S.keepScroll = true; render(); },
   'sh-open'(el){ const id = el.dataset.id; SH.open.has(id) ? SH.open.delete(id) : SH.open.add(id); S.keepScroll = true; render(); }
 };
 // ===================== koniec: Faktury wspólne =====================
 document.addEventListener('click', e => { if (typeof FIN !== 'undefined' && FIN.mpOpen && !e.target.closest('.mp')) { FIN.mpOpen = false; if (/finanse/i.test(location.hash)) { S.keepScroll = true; render(); } } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && typeof FIN !== 'undefined' && FIN.mpOpen) { FIN.mpOpen = false; S.keepScroll = true; render(); } });
+document.addEventListener('click', e => {   // klik w dowolne miejsce wiersza faktury rozwija/zwija szczegóły (przyciski i pola działają jak dotąd)
+  const tr = e.target.closest && e.target.closest('tr[data-rowopen]'); if (!tr || e.target.closest('button, a, input, select, textarea, label, [data-act]')) return;
+  const set = tr.dataset.rowopen === 'sh' ? SH.open : FIN.open, id = tr.dataset.id; set.has(id) ? set.delete(id) : set.add(id); S.keepScroll = true; render();
+});
 const FIN_ACTS = {
   'fin-new'(){ finCostForm(null); },
   'fin-edit'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (c) finCostForm(c); },
