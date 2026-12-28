@@ -761,6 +761,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 
 /* tabele jako karty na telefonie (budowane przez mobCards) */
 .mcl{display:none}
+.shf-chips{display:contents}
 @media (max-width:760px){
   .tw.mc{background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
   .tw.mc > table{display:none}
@@ -854,6 +855,15 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
   :where(body:has(.shell)) .krow > .row{width:100%;gap:8px!important}
   :where(body:has(.shell)) .krow > .row > .btn{width:100%}
   :where(body:has(.shell)) .head > .btn.pri{width:100%}
+  /* Faktury wspólne na telefonie: bez wgrywania, filtry w porządku */
+  :where(body:has(.shell)) .sh-up{display:none!important}
+  :where(body:has(.shell)) .shf{display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px!important;align-items:stretch!important}
+  :where(body:has(.shell)) .shf > [data-act="sh-mon"]{padding:0;min-height:44px;font-size:20px}
+  :where(body:has(.shell)) .shf > input[type=month]{width:100%!important;min-height:44px;text-align:center;padding:6px}
+  :where(body:has(.shell)) .shf-chips{display:flex;grid-column:1/-1;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -2px;padding:2px}
+  :where(body:has(.shell)) .shf-chips::-webkit-scrollbar{display:none}
+  :where(body:has(.shell)) .shf-chips > .chip{flex:none}
+  :where(body:has(.shell)) .shf > select,:where(body:has(.shell)) .shf > input:not([type=month]){grid-column:1/-1;width:100%!important;min-height:44px}
   /* dolny pasek z najważniejszymi zakładkami */
   .mtab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-top:1px solid var(--line);padding:4px 4px env(safe-area-inset-bottom,0px)}
   .mtab a,.mtab button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;position:relative;border-radius:10px}
@@ -881,7 +891,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28c';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28d';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -5081,17 +5091,17 @@ async function pgShared(){
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
       <td><button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button></td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
-  return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i DRÓB. Przypisanie, status i usuwanie działają u obojga.</div></div>
+  return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar sh-up"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i DRÓB. Przypisanie, status i usuwanie działają u obojga.</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
       <button class="btn" data-act="sh-refresh" title="Odśwież">⟳</button></div></div>
     ${SH.err ? `<div class="fx-card" data-testid="sh-err" style="border-color:var(--red);color:var(--red);font-size:12px">${esc(SH.err)}</div>` : ''}
     ${SH.msg ? `<div class="fx-card" style="color:var(--green);font-size:12px">${esc(SH.msg)}</div>` : ''}
-    <div class="fx-card"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <div class="fx-card"><div class="row shf" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
       <button class="btn" data-act="sh-mon" data-d="-1" aria-label="Poprzedni miesiąc">‹</button>
       <input type="month" data-testid="sh-month" data-change="sh-month" value="${esc(SH.month)}" style="width:auto;font-weight:700">
       <button class="btn" data-act="sh-mon" data-d="1" aria-label="Następny miesiąc">›</button>
-      ${[['', 'Wszystkie', cnt.all], ['none', 'Nieprzypisane', cnt.none], ['transport', SH_OWN.transport, cnt.transport], ['obrot', SH_OWN.obrot, cnt.obrot]].map(([k, l, n]) => `<button class="chip ${SH.fOwner === k ? 'on' : ''}" data-testid="sh-f-${k || 'all'}" data-act="sh-fo" data-k="${k}">${l} <b>${n}</b></button>`).join('')}
+      <span class="shf-chips">${[['', 'Wszystkie', cnt.all], ['none', 'Nieprzypisane', cnt.none], ['transport', SH_OWN.transport, cnt.transport], ['obrot', SH_OWN.obrot, cnt.obrot]].map(([k, l, n]) => `<button class="chip ${SH.fOwner === k ? 'on' : ''}" data-testid="sh-f-${k || 'all'}" data-act="sh-fo" data-k="${k}">${l} <b>${n}</b></button>`).join('')}</span>
       <select data-change="sh-paid" style="width:auto"><option value="">Status: wszystkie</option><option value="paid" ${SH.fPaid === 'paid' ? 'selected' : ''}>Zapłacone</option><option value="unpaid" ${SH.fPaid === 'unpaid' ? 'selected' : ''}>Niezapłacone</option></select>
       <input data-input="sh-q" value="${esc(SH.q)}" placeholder="Szukaj: sprzedawca, numer…" style="flex:1;min-width:170px"></div>
     ${rows.length ? `<div class="tw"><table data-testid="sh-table" data-mob="1,0,4"><thead><tr>${['Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', 'Właściciel', 'Status', 'Dodał(a)', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
