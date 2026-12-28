@@ -903,7 +903,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28h';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28i';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -1060,7 +1060,7 @@ const SyncCache = (() => {
   return {
     async load(uid){ try { const c = await Promise.race([tx('readonly', st => st.get('office')), new Promise(r => setTimeout(() => r(null), 2000))]);
       return c && c.ver === VER && c.uid === uid && c.since && Date.now() - c.savedAt < MAX_AGE ? c : null; } catch(e){ return null; } },
-    saveSoon(){ if (!timer) timer = setTimeout(save, 30000); },
+    saveSoon(){ if (!timer) timer = setTimeout(save, 120000); },
     saveNow: save,
     clear(){ clearTimeout(timer); timer = null; return tx('readwrite', st => st.delete('office')).catch(() => {}); }
   };
@@ -1585,6 +1585,7 @@ const api = {
     }
     if (Y.data && Y.inc) {
       try {
+        const wasDirty = DB_DIRTY;
         DB_DIRTY = false;
         const since = new Date(new Date(Y.since).getTime() - 60000).toISOString();   // zakładka 60 s na opóźnione zapisy
         const ch = await db.rpc('staff_sync', { p_since: since });
@@ -1598,10 +1599,11 @@ const api = {
           }
         }
         for (const x of ch.deleted || []) if (Y.maps[x.tbl]) Y.maps[x.tbl].delete(x.id);
+        const anyChange = SYNC_TABLES.some(t => (ch[t] || []).length) || (ch.deleted || []).length;
         if (empChanged && can('linki')) await api._links(Y.maps.employees);
         Y.since = ch.now; Y.at = Date.now();
-        Y.data = Object.fromEntries(SYNC_TABLES.map(t => [t, [...Y.maps[t].values()]]));
-        if (ch.now) SyncCache.saveSoon();
+        if (anyChange || wasDirty) Y.data = Object.fromEntries(SYNC_TABLES.map(t => [t, [...Y.maps[t].values()]]));   // bez zmian — te same dane (bez przebudowy co 20 s)
+        if (anyChange) SyncCache.saveSoon();
         return Y.data;
       } catch(e){ console.warn('staff_sync niedostępne — pełne pobieranie', e); Y.inc = false; }
     }
@@ -3929,13 +3931,30 @@ function setStock(date, pid, v, field){
   S.data.day_stock = S.data.day_stock || [];
   if (row) {
     row[field] = v;
-    if (!STOCK_KEYS.some(k => hasNum(row[k]))) { S.data.day_stock = S.data.day_stock.filter(x => x !== row); if (!String(row.id).startsWith('tmp')) SAVEQ = SAVEQ.then(() => db.remove('day_stock', row.id)).catch(stockErr); }
-    else SAVEQ = SAVEQ.then(() => db.update('day_stock', row.id, { [field]: v, unit: defUnit(p), updated_by_name: me })).catch(stockErr);
+    if (!STOCK_KEYS.some(k => hasNum(row[k]))) { S.data.day_stock = S.data.day_stock.filter(x => x !== row); SAVEQ = SAVEQ.then(() => stockDel(date, pid, row)).catch(stockErr); }
+    else SAVEQ = SAVEQ.then(() => stockPut(date, pid, row, field, v, p, me)).catch(stockErr);
   } else if (v != null) {
     const r = { id: 'tmp' + Math.random(), delivery_date: date, product_id: pid, qty: null, delivery: null, unit: defUnit(p) }; r[field] = v; S.data.day_stock.push(r);
-    SAVEQ = SAVEQ.then(() => db.insert('day_stock', { delivery_date: date, product_id: pid, qty: r.qty, delivery: r.delivery, ...(hasNum(r.cutting) ? { cutting: r.cutting } : {}), unit: defUnit(p), updated_by_name: me })).then(x => { if (x && x.id) r.id = x.id; }).catch(stockErr);
+    SAVEQ = SAVEQ.then(() => stockPut(date, pid, r, field, v, p, me)).catch(stockErr);
   }
   return before;
+}
+// Zapis po kluczu (dzień + produkt), a nie po id: działa także wtedy, gdy wiersz ma jeszcze tymczasowe id,
+// gdy w międzyczasie odświeżyły się dane albo ktoś inny dodał ten sam produkt na ten dzień (wcześniej zapis wtedy przepadał).
+async function stockPut(date, pid, row, field, v, p, me){
+  const rec = { delivery_date: date, product_id: pid, [field]: v, unit: defUnit(p), updated_by_name: me };
+  if (db.kind === 'supabase') {
+    const { data, error } = await db.client.from('day_stock').upsert(rec, { onConflict: 'delivery_date,product_id' }).select().single();
+    if (error) throw new Error(error.message);
+    if (data && data.id) row.id = data.id;
+    return;
+  }
+  const ex = (await db.list('day_stock', { eq: { delivery_date: date, product_id: pid } }))[0];
+  if (ex) { await db.update('day_stock', ex.id, rec); row.id = ex.id; } else { const x = await db.insert('day_stock', { qty: null, delivery: null, ...rec }); if (x && x.id) row.id = x.id; }
+}
+async function stockDel(date, pid, row){
+  if (db.kind === 'supabase') { const { error } = await db.client.from('day_stock').delete().eq('delivery_date', date).eq('product_id', pid); if (error) throw new Error(error.message); return; }
+  for (const x of await db.list('day_stock', { eq: { delivery_date: date, product_id: pid } })) await db.remove('day_stock', x.id);
 }
 function stockErr(e){ toast(/day_stock|delivery|qty|cutting/.test(e.message || '') ? 'Baza nie zna jeszcze kolumn „Ile mamy” / „Dostawy” / „Rozbiór”. Uruchom plik supabase/migracja-opiekun.sql w Supabase → SQL Editor.' : 'Nie zapisano: ' + e.message, 'warn'); DB_DIRTY = true; }
 function fitForm(pid){
