@@ -4853,17 +4853,15 @@ async function pgFinance(){
     return `<tr>
       <td style="width:26px;padding-right:0">${hasDet ? `<button class="btn sm ghost" data-act="fin-open" data-id="${c.id}" title="${open ? 'Zwiń' : 'Pokaż szczegóły faktury'}" style="padding:2px 6px">${open ? '▴' : '▾'}</button>` : ''}</td>
       <td style="white-space:nowrap">${esc(c.date || '')}</td>
-      <td>${c.category ? `<span class="pill p-grey">${esc(c.category)}</span>` : '–'}</td>
-      <td>${esc(c.seller || '–')}</td>
+      <td>${esc(c.seller || '–')} <button class="pill ${c.ksef ? 'p-green' : 'p-grey'}" style="border:0;cursor:pointer;font-size:9px;padding:1px 6px;margin-left:4px;${c.ksef ? '' : 'opacity:.55'}" data-act="fin-ksef" data-id="${c.id}" data-testid="fin-ksef-pill" title="${c.ksef ? 'Faktura jest w KSeF — kliknij, aby odznaczyć' : 'Brak w KSeF — kliknij, aby zaznaczyć'}">${c.ksef ? '✓ KSeF' : 'KSeF'}</button></td>
       <td style="font-family:monospace;font-size:11px">${esc(c.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${c.amount_net !== '' && c.amount_net != null ? fMoney(c.amount_net, c.currency) : '–'}</td>
       <td class="num" style="white-space:nowrap"><b>${fMoney(c.amount_gross, c.currency)}</b></td>
       <td>${pill(c.paid, tab === 'księgowe' ? '✓ Rozliczony' : '✓ Zapłacony', tab === 'księgowe' ? '✗ Nierozliczony' : '✗ Niezapłacony', 'fin-paid', c.id).replace('p-grey', c.paid ? 'p-grey' : 'p-red')}${c.paid && c.paid_date ? `<div class="small muted" style="font-size:10px;margin-top:2px;white-space:nowrap">${esc(finDmy(c.paid_date))}</div>` : ''}</td>
       <td style="white-space:nowrap">${tab === 'realne' ? `${pill(c.also_accountant, '✓ Księgowy', '– Księgowy', 'fin-acc', c.id)} <button class="pill p-blue" style="border:0;cursor:pointer" data-act="fin-only-acc" data-id="${c.id}" title="Przenieś tylko do kosztów księgowych">→ Tylko księgowy</button>` : c.also_accountant ? '<span class="pill p-blue">z realnych</span>' : ''}</td>
-      <td>${pill(c.ksef, '✓ KSeF', '– KSeF', 'fin-ksef', c.id)}</td>
       <td>${c.doc_path || c.doc_file ? `<button class="btn sm ghost" data-act="fin-doc" data-id="${c.id}" title="Podgląd dokumentu">📄</button>` : '<span class="muted small">–</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sm" data-act="fin-edit" data-id="${c.id}" title="Edytuj">✎</button> <button class="btn sm ghost" data-act="fin-del" data-id="${c.id}" title="Usuń">🗑</button></td></tr>
-      ${open ? `<tr><td colspan="12" style="background:var(--panel2);padding:8px 14px 12px 34px">
+      ${open ? `<tr><td colspan="10" style="background:var(--panel2);padding:8px 14px 12px 34px">
         ${finOwnDesc(c) ? `<div style="margin:0 0 8px;font-size:13px"><span class="small muted">Opis:</span> <b style="font-weight:600">${esc(finOwnDesc(c))}</b></div>` : ''}
         ${c.items && c.items.length ? `<table style="width:100%;font-size:12px"><thead><tr>${['Lp.', 'Pozycja', 'Ilość', 'Cena netto', 'Netto', 'VAT', 'Brutto'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>
           ${c.items.map((it, i) => { const n = parseFloat(it.net) || 0, r = parseFloat(it.vat_rate), vt = it.vat !== '' && it.vat != null ? parseFloat(it.vat) : (isNaN(r) ? 0 : n * r / 100), gr = it.gross !== '' && it.gross != null ? parseFloat(it.gross) : n + vt;
@@ -4903,8 +4901,8 @@ async function pgFinance(){
     <label class="l small">Kategoria<select data-change="fin-f" data-k="cat"><option value="">Wszystkie</option>${FIN.cats.map(c => `<option ${F.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="l small">Brutto od (zł)<input type="number" step="0.01" data-change="fin-f" data-k="min" value="${esc(F.min)}" placeholder="np. 100"></label>
     <label class="l small">Brutto do (zł)<input type="number" step="0.01" data-change="fin-f" data-k="max" value="${esc(F.max)}" placeholder="np. 5000"></label></div>` : ''}
-  ${list.length ? `<div class="tw"><table><thead><tr>${['', 'Data', 'Kategoria', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', tab === 'księgowe' ? 'Rozliczenie' : 'Płatność', 'Księgowy', 'KSeF', 'Plik', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td colspan="5"><b>Razem</b> · ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</td><td class="num" style="white-space:nowrap"><b>${total(net)}</b></td><td class="num" style="white-space:nowrap"><b>${total(gross)}</b></td><td colspan="5"></td></tr></tfoot></table></div>`
+  ${list.length ? `<div class="tw"><table><thead><tr>${['', 'Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', tab === 'księgowe' ? 'Rozliczenie' : 'Płatność', 'Księgowy', 'Plik', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="4"><b>Razem</b> · ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</td><td class="num" style="white-space:nowrap"><b>${total(net)}</b></td><td class="num" style="white-space:nowrap"><b>${total(gross)}</b></td><td colspan="4"></td></tr></tfoot></table></div>`
     : `<div class="panel muted" style="text-align:center">Brak kosztów w tym miesiącu — ${tab === 'realne' ? 'koszty realne' : 'koszty do księgowego'}.</div>`}</div></div>`;
 }
 // ---- formularz jednego kosztu ----
