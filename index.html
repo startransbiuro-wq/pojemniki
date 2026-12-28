@@ -272,6 +272,7 @@ html:has(.cl),body:has(.cl){background:#F2F2F7!important}
 .omx thead .ostick,.omx tfoot .ostick{background:var(--panel2)}
 /* ── Zamówienia na telefonie: kompaktowy nagłówek, pionowe nazwy klientów, niskie wiersze (r314) ── */
 .omob{display:none}
+.ofoldbar{display:none}
 @media (max-width:600px){
   .ohead{display:block;margin-bottom:6px}.ohead h1{font-size:19px;margin:0}.ohead .sub{margin:0 0 6px;font-size:12px}
   .ohbtns{flex-wrap:nowrap!important;justify-content:flex-start!important;gap:6px!important}
@@ -296,6 +297,14 @@ html:has(.cl),body:has(.cl){background:#F2F2F7!important}
   .omx td.ocell{min-width:34px}
   .omx tr.ocat td.ostick{font-size:11px;padding:2px 6px}
   .omx tfoot td{padding:4px 2px}
+  .ofoldbar{display:block;margin:0 0 4px}
+  .ofoldbar .btn{width:100%;display:flex;justify-content:center;align-items:center;padding:2px 0;min-height:26px;font-size:18px;line-height:1;background:transparent;border-color:transparent;color:var(--muted)}
+  .ohead h1{display:none}
+  .ofilt.folded > *:not(.ohead){display:none}
+  .ofilt.folded .ohead{margin:0;height:0;overflow:visible}
+  .ofilt.folded .ohead > div:first-child,.ofilt.folded .ohbtns > .btn:not(.ofab){display:none}
+  .ofilt.folded ~ .omx{max-height:calc(100vh - 44px);max-height:calc(100dvh - 44px)}
+  .omx tfoot{display:none}
   .ord-wrap{padding-bottom:84px}
   .omhide{display:none}
   body:has(.omx) .main,body:has(.omx) #app{padding-bottom:90px}
@@ -4313,13 +4322,16 @@ async function pgOrders(){
       <tfoot><tr><td class="ostick">Waga ok.</td>${orders.map(({ o }) => `<td class="num" data-fo="${o.id}">${kgTxt(orderTotals(o.items)) || '—'}</td>`).join('')}<td class="num osumc or1"></td><td class="num or5"></td><td class="num or3"></td><td class="num or4"></td><td class="num or7"></td><td class="num or6"></td><td class="num or2" id="odaytot">${kgTxt(dayTot)}</td></tr></tfoot></table></div>
       <p class="small muted" style="margin-top:8px">${orders.length} ${plPL(orders.length, 'zamówienie', 'zamówienia', 'zamówień')} · ${rows.length} ${plPL(rows.length, 'produkt', 'produkty', 'produktów')} · <span class="omhide">kliknij komórkę, aby zmienić ilość (zmiana przez firmę — oryginał zamówienia zostaje przekreślony; wpisanie ilości z zamówienia przywraca oryginał) · kliknij nazwę klienta, aby zmienić całe zamówienie${dayTot.noKg ? ' · * bez produktów bez wpisanej wagi sztuki' : ''}</p>`;
   }
-  return `<div class="head ohead"><div><h1>Zamówienia</h1><p class="sub">Na ${esc(dayLabel(date, true))}${rName ? ` · ${esc(rName)}` : ''}</p></div><div class="row ohbtns" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><a class="btn" href="#/stale" title="Zamówienia, które same dodają się w wybrane dni">🔁<span class="olbl"> Stałe zamówienia</span></a>${dayAll.length ? `<button class="btn" id="oundo" data-act="ord-undo" title="Cofnij ostatnią zmianę w tabeli (Ctrl+Z)"${UNDO.length ? '' : ' hidden'}>↶<span class="olbl"> Cofnij${UNDO.length > 1 ? ` (${UNDO.length})` : ''}</span></button><button class="btn tglb" role="switch" aria-checked="${S.oall ? 'true' : 'false'}" data-act="ord-all" title="Pokaż też produkty, których nikt nie zamówił — można je dopisać klientowi"><span class="olbl">Cały asortyment</span><span class="omob" aria-label="Cały asortyment">👁</span> <span class="tgl${S.oall ? ' on' : ''}"><i></i></span><small class="muted olbl">${S.oall ? 'wł.' : 'wył.'}</small></button><button class="btn" data-act="ord-print">🖨<span class="olbl"> Drukuj / PDF</span></button>` : ''}<button class="btn pri ofab" data-act="ord-new" aria-label="Nowe zamówienie">+<span class="olbl"> Nowe zamówienie</span></button></div></div>
+  const fold = prefs.get('ofold') === '1';
+  return `<div class="ofoldbar"><button type="button" class="btn" data-act="ord-fold" aria-label="${fold ? 'Pokaż filtry' : 'Ukryj filtry'}" aria-expanded="${fold ? 'false' : 'true'}">${fold ? '▾' : '▴'}</button></div>
+  <div class="ofilt${fold ? ' folded' : ''}"><div class="head ohead"><div><h1>Zamówienia</h1><p class="sub">Na ${esc(dayLabel(date, true))}${rName ? ` · ${esc(rName)}` : ''}</p></div><div class="row ohbtns" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><a class="btn" href="#/stale" title="Zamówienia, które same dodają się w wybrane dni">🔁<span class="olbl"> Stałe zamówienia</span></a>${dayAll.length ? `<button class="btn" id="oundo" data-act="ord-undo" title="Cofnij ostatnią zmianę w tabeli (Ctrl+Z)"${UNDO.length ? '' : ' hidden'}>↶<span class="olbl"> Cofnij${UNDO.length > 1 ? ` (${UNDO.length})` : ''}</span></button><button class="btn tglb" role="switch" aria-checked="${S.oall ? 'true' : 'false'}" data-act="ord-all" title="Pokaż też produkty, których nikt nie zamówił — można je dopisać klientowi"><span class="olbl">Cały asortyment</span><span class="omob" aria-label="Cały asortyment">👁</span> <span class="tgl${S.oall ? ' on' : ''}"><i></i></span><small class="muted olbl">${S.oall ? 'wł.' : 'wył.'}</small></button><button class="btn" data-act="ord-print">🖨<span class="olbl"> Drukuj / PDF</span></button>` : ''}<button class="btn pri ofab" data-act="ord-new" aria-label="Nowe zamówienie">+<span class="olbl"> Nowe zamówienie</span></button></div></div>
   <div class="odays">${dates.map(s => `<button class="chip ${s === date ? 'on' : ''}" data-act="odate" data-v="${s}">${esc(dayLabel(s))}</button>`).join('')}
     <label class="chip" style="position:relative">📅 Inny dzień<input type="date" data-change="odate" value="${date}" class="chipdate"></label></div>
   ${dayAll.length && (rlist.length || noRoute) ? `<div class="olab ortlab" style="margin-top:2px">Trasa</div><div class="odays ortdays">
     <button class="chip sm ${!R ? 'on' : ''}" data-act="oroute" data-v="">Całość <span style="opacity:.7">${dayAll.length}</span></button>
     ${rlist.map(({ r, n }) => `<button class="chip sm ${R === r.id ? 'on' : ''}" data-act="oroute" data-v="${r.id}">${esc(r.name)} <span style="opacity:.7">${n}</span></button>`).join('')}
     ${noRoute && rlist.length ? `<button class="chip sm ${R === '_none' ? 'on' : ''}" data-act="oroute" data-v="_none">Bez trasy <span style="opacity:.7">${noRoute}</span></button>` : ''}</div>` : ''}
+  </div>
   ${body}`;
 }
 
@@ -6889,6 +6901,7 @@ const A = {
     finally { if (el.isConnected) { el.disabled = false; el.textContent = t; } }
   },
   'ord-all'(){ S.oall = !S.oall; render(); },
+  'ord-fold'(){ prefs.set('ofold', prefs.get('ofold') === '1' ? '0' : '1'); S.keepScroll = true; render(); },
   'ord-undo'(){ orderUndo(); },
   'ord-fit'(el){ if (CELL) cellEnd('save'); fitForm(el.dataset.p); },
   'ord-fitall'(){ if (CELL) cellEnd('save'); fitAll(); },
