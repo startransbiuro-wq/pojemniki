@@ -4839,7 +4839,8 @@ async function pgFinance(){
   }
   try { if (!SH.list) await shLoad(); await shSync(); } catch(e){}
   { // faktury z KSeF (mają nr KSeF albo pobrano je automatycznie) same dostają znacznik „KSeF”; ręczny wybór (ksef_manual) ma pierwszeństwo
-    const need = FIN.costs.filter(c => !c.ksef && !c.ksef_manual && (c.ksef_number || c.ksef_auto));
+    const shK = new Map((SH.list || []).filter(x => x.ksef_auto || x.ksef_number || x.ksef).map(x => [x._id, x]));   // zlinkowana faktura wspólna z KSeF też oznacza koszt
+    const need = FIN.costs.filter(c => !c.ksef && !c.ksef_manual && (c.ksef_number || c.ksef_auto || (c.shared_id && shK.has(c.shared_id))));
     if (need.length) { const upd = need.map(c => ({ ...c, ksef: true })); FIN.costs = FIN.costs.map(c => upd.find(u => u.id === c.id) || c); try { await FinStore.put(upd); } catch(e){ console.warn('ksef auto', e); } }
   }
   const list = finMonthCosts(), F = FIN.f, er = FIN.eur, tab = FIN.tab;
