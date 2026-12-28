@@ -5125,11 +5125,36 @@ function shCostFrom(s){
     type: 'realne', paid: !!s.paid, ksef: !!(s.ksef || s.ksef_number || s.ksef_auto), ...(s.ksef_auto ? { ksef_auto: true } : {}), ...(s.ksef_number ? { ksef_number: s.ksef_number } : {}), ...(s.seller_nip ? { seller_nip: s.seller_nip } : {}),
     ...(s.items && s.items.length ? { items: s.items } : {}), ...(s.due_date ? { due_date: s.due_date } : {}), ...(s.sale_date ? { sale_date: s.sale_date } : {}) };
 }
+// Faktury „dla księgowego” spoza KSeF dodane w Finansach (od SH_PUSH_FROM) trafiają też na wspólną listę; najpierw szukamy duplikatu
+const SH_PUSH_FROM = '2026-12-28';
+const shPushable = c => !c.shared_id && !c.shared_pushed && !c.ksef && !c.ksef_number && (c.also_accountant || c.type === 'księgowe') && (c.created_at || '') >= SH_PUSH_FROM && !!c.date && !!(c.amount_gross || c.amount_net) && !!(c.seller || c.invoice_number);
+async function shPushCosts(){
+  const todo = (FIN.costs || []).filter(shPushable); if (!todo.length || !SH.list) return false;
+  const live = SH.list.filter(s => !s.deleted), link = new Map(), fresh = [], now = new Date().toISOString();
+  const skip = new Set();
+  for (const c of todo) { const d = finFindDup(c, live);
+    if (!d) fresh.push(c);
+    else if (!d.owner) { try { await shUpdate(d._id, () => ({ owner: SH_ME, owner_by: shWho(), owner_at: now })); Object.assign(d, { owner: SH_ME }); link.set(c.id, d._id); } catch(e){ skip.add(c.id); } }   // ta sama faktura jest już na liście, bez właściciela → przypisujemy do siebie
+    else if (d.owner === SH_ME) link.set(c.id, d._id);
+    else skip.add(c.id); }   // należy do drugiej strony — nie łączymy (koszt zostałby usunięty), tylko oznaczamy jako obsłużony
+  if (fresh.length) {
+    const rows = fresh.map(c => ({ data: shClean({ date: c.date || '', category: c.category || '', seller: c.seller || '', invoice_number: c.invoice_number || '', amount_net: c.amount_net, vat_rate: c.vat_rate, amount_gross: c.amount_gross, currency: c.currency || 'PLN', description: c.description || '', ksef: false,
+      ...(c.seller_nip ? { seller_nip: c.seller_nip } : {}), ...(c.items && c.items.length ? { items: c.items } : {}), ...(c.due_date ? { due_date: c.due_date } : {}), ...(c.sale_date ? { sale_date: c.sale_date } : {}),
+      owner: SH_ME, owner_by: shWho(), owner_at: now, paid: !!c.paid, ...(c.paid && c.paid_date ? { paid_date: c.paid_date } : {}), uploaded_by: shWho(), uploaded_at: now, from_finance: true }) }));
+    const r = await fetch(SH_URL + '/rest/v1/shared_invoices', { method: 'POST', headers: { ...SH_H, Prefer: 'return=representation' }, body: JSON.stringify(rows) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    (await r.json()).forEach((x, i) => link.set(fresh[i].id, x.id));
+  }
+  const upd = todo.filter(c => link.has(c.id) || skip.has(c.id)).map(c => ({ ...c, ...(link.has(c.id) ? { shared_id: link.get(c.id) } : {}), shared_pushed: true }));
+  await FinStore.put(upd); const m = new Map(upd.map(c => [c.id, c])); FIN.costs = FIN.costs.map(c => m.get(c.id) || c);
+  await shLoad(); return true;
+}
 // Uzgadnianie: faktury przypisane do nas → koszty; zmiana/usunięcie → koszt znika; status zapłaty z kosztu → wspólna lista
 async function shSync(){
   if (SH.syncing || !SH.list || !FIN.costs) return false;
   SH.syncing = true; let changed = false;
   try {
+    try { if (await shPushCosts()) changed = true; } catch(e){ console.warn('shPushCosts', e); }
     const byId = new Map(SH.list.map(s => [s._id, s])), toAdd = [], link = [], drop = [], push = [];
     for (const s of SH.list) {
       if (s.deleted || s.owner !== SH_ME) continue;
@@ -5199,7 +5224,7 @@ async function pgShared(){
       <td ${s.owner && s.owner_by ? `title="przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}"` : ''}><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup && SH.showSup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div></td>
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
-      <td><button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button></td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
+      <td>${s.ksef_auto ? `<span data-testid="sh-locked" title="Faktura pobrana automatycznie z KSeF — zostaje na liście na stałe" style="opacity:.5;padding:2px 6px">🔒</span>` : `<button class="btn sm ghost" data-testid="sh-del" data-act="sh-del" data-id="${s._id}" title="Usuń ze wspólnej listy" style="color:var(--red)">🗑</button>`}</td></tr>${SH.open.has(s._id) ? shDetails(s) : ''}`; }).join('');
   return `<div class="fx"><h1>Faktury wspólne</h1><div class="fx-card fx-bar sh-up"><div><div class="fx-title">Faktury zakupowe — wspólne</div><div class="fx-sub">Ta sama lista widoczna u Transport i DRÓB. Przypisanie, status i usuwanie działają u obojga.</div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
@@ -5248,7 +5273,7 @@ const SH_ACTS = {
     Object.assign(s, p); render();
     try { await shUpdate(s._id, () => p); await shEnsureCosts(); await shSync(); } catch(e){ toast('Nie udało się zapisać: ' + e.message, 'warn'); await shLoad(); }
     render(); },
-  async 'sh-del'(el){ const s = SH.list.find(x => x._id === el.dataset.id); if (!s) return;
+  async 'sh-del'(el){ const s = SH.list.find(x => x._id === el.dataset.id); if (!s) return; if (s.ksef_auto) { toast('Faktura pobrana z KSeF zostaje na liście na stałe.', 'warn'); return; }
     if (!(await confirmBox('Usunąć fakturę?', (s.invoice_number || '') + ' (' + (s.seller || '') + ') zniknie ze wspólnej listy u wszystkich.' + (s.owner ? ' Zniknie też z kosztów: ' + SH_OWN[s.owner] + '.' : '')))) return;
     Object.assign(s, { deleted: true }); render();
     try { await shUpdate(s._id, () => ({ deleted: true, deleted_by: shWho(), deleted_at: new Date().toISOString() })); await shEnsureCosts(); await shSync(); } catch(e){ toast('Nie udało się usunąć: ' + e.message, 'warn'); await shLoad(); }
