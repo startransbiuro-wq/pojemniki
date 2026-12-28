@@ -758,6 +758,35 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 .fx .p-grey,html.gl #modal .p-grey{background:#EDF0F3;color:#5B6674;border:0}
 .fx .badge{font-size:10px}.fx .panel{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px}
 
+
+/* tabele jako karty na telefonie (budowane przez mobCards) */
+.mcl{display:none}
+@media (max-width:760px){
+  .tw.mc{background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .tw.mc > table{display:none}
+  .tw.mc > .mcl{display:flex;flex-direction:column;gap:8px}
+  .mc-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  html.gl .mc-card{background:rgba(255,255,255,.88)}
+  .mc-card[data-act]{cursor:pointer}
+  .mc-top{display:flex;align-items:flex-start;gap:8px}
+  .mc-main{flex:1;min-width:0;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+  .mc-main .small,.mc-main .muted{font-weight:400}
+  .mc-side{flex:none;text-align:right;font-weight:700;white-space:nowrap;max-width:48%;overflow:hidden;text-overflow:ellipsis}
+  .mc-sub{margin-top:3px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+  .mc-sub:empty{display:none}
+  .mc-tg{flex:none;border:0;background:var(--panel2);color:var(--muted);width:30px;height:30px;border-radius:50%;margin:-3px -4px 0 0;font-size:15px;line-height:30px;text-align:center;cursor:pointer;transition:transform .15s}
+  .mc-card.open .mc-tg{transform:rotate(180deg)}
+  .mc-more{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);flex-direction:column;gap:8px}
+  .mc-card.open .mc-more{display:flex}
+  .mc-kv{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+  .mc-kv > span{flex:0 0 38%;color:var(--muted);font-size:12px;padding-top:2px}
+  .mc-kv > div{flex:1;min-width:0;overflow-wrap:anywhere}
+  .mc-kv.act > div{display:flex;flex-wrap:wrap;gap:6px}
+  .mc-kv .num,.mc-kv.num > div{text-align:left}
+  .mc-grp{font-weight:700;font-size:13px;color:var(--muted);padding:8px 2px 0;text-transform:uppercase;letter-spacing:.02em}
+  .mc-full{background:var(--panel2);border-radius:12px;padding:10px 12px;overflow-x:auto}
+  .mc-sum{background:var(--panel2);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+}
 /* ===================== WERSJA NA TELEFON (tylko ekrany do 760 px — komputer bez zmian) ===================== */
 .mtab{display:none}
 @media (max-width:760px){
@@ -836,7 +865,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-27b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2363,6 +2392,70 @@ function mobTabs(nav, active, pending){
   return `<nav class="mtab" aria-label="Najważniejsze zakładki">${pick.map(k => `<a href="#/${k}" class="${k === active ? 'on' : ''}"><i class="ti ti-${NAV_ICON[k] || 'point'}"></i><span class="ml">${MOB_SHORT[k] || k}</span>${k === 'pojemniki' && pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</a>`).join('')}
     <button type="button" data-act="menu" class="${pick.includes(active) ? '' : 'on'}" aria-label="Całe menu"><i class="ti ti-menu-2"></i><span class="ml">Więcej</span></button></nav>`;
 }
+// ---- Na telefonie szerokie tabele zamieniają się w karty: najważniejsze dane widać od razu, reszta po rozwinięciu (▾) ----
+const MC_MQ = window.matchMedia ? window.matchMedia('(max-width:760px)') : { matches: false };
+const MC_OPEN = new Set();
+if (MC_MQ.addEventListener) MC_MQ.addEventListener('change', () => { try { render(); } catch(e){} });
+function mobCards(root){
+  if (!MC_MQ.matches || !root) return;
+  const RX_T = [/kontrahent|sprzedawca|nabywca|dostawca|odbiorca|klient/i, /pozycja|element|produkt|asortyment|towar/i, /imię|użytkownik|pracownik|kierowca/i, /nazwa|trasa|opis/i, /dokument|numer|faktura/i];
+  const RX_D = /^(data|dzień|termin|dostawa|kiedy|od kiedy)/i;
+  const RX_A = [/brutto|do zapłaty/i, /kwota|wartość|razem|saldo/i, /netto|^stan\b|ilość/i];
+  root.querySelectorAll('.tw:not(.omx):not(.mc) > table').forEach((tb, ti) => {
+    if (tb.querySelector('input,select,textarea') || tb.dataset.mob === 'off') return;
+    const hs = [...(tb.tHead ? tb.tHead.rows[0].cells : [])].map(c => c.textContent.trim());
+    if (hs.length < 4) return;
+    let t, d, a;
+    if (tb.dataset.mob) [t, d, a] = tb.dataset.mob.split(',').map(x => x === '' ? -1 : +x);
+    else {
+      t = -1; for (const rx of RX_T) { t = hs.findIndex(h => rx.test(h)); if (t >= 0) break; } if (t < 0) t = 0;
+      d = hs.findIndex((h, i) => i !== t && RX_D.test(h));
+      a = -1; for (const rx of RX_A) { a = hs.findIndex((h, i) => i !== t && i !== d && rx.test(h)); if (a >= 0) break; }
+    }
+    const sig = location.hash.split('?')[0] + '|' + ti + '|' + hs.join('/');
+    const list = document.createElement('div'); list.className = 'mcl';
+    const cellsOf = tr => { const out = []; let i = 0; for (const c of tr.cells) { out.push({ c, i }); i += c.colSpan || 1; } return out; };
+    const take = c => { const f = document.createDocumentFragment(); while (c.firstChild) f.appendChild(c.firstChild); return f; };
+    for (const sec of [...tb.tBodies, tb.tFoot].filter(Boolean)) {
+      for (const tr of [...sec.rows]) {
+        const cs = cellsOf(tr);
+        if (sec === tb.tFoot) {   // podsumowanie
+          const box = document.createElement('div'); box.className = 'mc-sum';
+          cs.forEach(({ c }) => { if (!c.textContent.trim() && !c.querySelector('button')) return; const sp = document.createElement('div'); sp.appendChild(take(c)); box.appendChild(sp); });
+          if (box.childNodes.length) list.appendChild(box); continue;
+        }
+        if (cs.length === 1 && (cs[0].c.colSpan || 1) > 1) {   // wiersz-nagłówek grupy albo rozwinięte szczegóły
+          const box = document.createElement('div'); const txt = cs[0].c.textContent.trim();
+          box.className = cs[0].c.querySelector('table,div,button,p') || txt.length > 60 ? 'mc-full' : 'mc-grp';
+          for (const at of tr.attributes) if (/^data-/.test(at.name)) box.setAttribute(at.name, at.value);
+          box.appendChild(take(cs[0].c)); list.appendChild(box); continue;
+        }
+        const card = document.createElement('div'); card.className = 'mc-card';
+        for (const at of tr.attributes) if (at.name === 'style' ? /opacity/.test(at.value) : /^data-|^title$/.test(at.name)) card.setAttribute(at.name, at.name === 'style' ? (at.value.match(/opacity:[^;]+/) || [''])[0] : at.value);
+        const txt = c => c ? c.c.textContent.replace(/[▾▴▸◂✓✕]/g, '').replace(/\s+/g, ' ').trim() : '';
+        const key = sig + '|' + (tr.dataset.id || tr.dataset.k || txt(cs[t]) + '|' + txt(cs[d]));
+        const top = document.createElement('div'); top.className = 'mc-top';
+        const main = document.createElement('div'); main.className = 'mc-main'; if (cs[t]) main.appendChild(take(cs[t].c));
+        top.appendChild(main);
+        if (a >= 0 && cs[a]) { const sd = document.createElement('div'); sd.className = 'mc-side'; sd.appendChild(take(cs[a].c)); top.appendChild(sd); }
+        const more = document.createElement('div'); more.className = 'mc-more';
+        cs.forEach(({ c, i }) => { if (i === t || i === d || i === a) return; if (!c.textContent.trim() && !c.querySelector('button,a,img,input')) return;
+          const kv = document.createElement('div'); kv.className = 'mc-kv' + (c.querySelector('button') && !hs[i] ? ' act' : '');
+          const lb = document.createElement('span'); lb.textContent = hs[i] || ''; const v = document.createElement('div'); v.appendChild(take(c)); kv.append(lb, v); more.appendChild(kv); });
+        if (more.childNodes.length) { const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'mc-tg'; tg.dataset.act = 'mc-tg'; tg.dataset.key = key; tg.setAttribute('aria-label', 'Pokaż szczegóły'); tg.textContent = '▾'; top.appendChild(tg); }
+        card.appendChild(top);
+        if (d >= 0 && cs[d]) { const sub = document.createElement('div'); sub.className = 'mc-sub'; sub.appendChild(take(cs[d].c)); card.appendChild(sub); }
+        if (more.childNodes.length) card.appendChild(more);
+        if (MC_OPEN.has(key)) card.classList.add('open');
+        list.appendChild(card);
+      }
+    }
+    tb.parentElement.classList.add('mc'); tb.parentElement.appendChild(list);
+  });
+  // tabele zagnieżdżone w rozwiniętych szczegółach (np. pozycje faktury) — też jako karty
+  const inner = [...root.querySelectorAll('.mc-full table')].filter(t => !t.parentElement.classList.contains('tw'));
+  if (inner.length) { inner.forEach(t => { const w = document.createElement('div'); w.className = 'tw'; t.replaceWith(w); w.appendChild(t); }); mobCards(root); }
+}
 async function render(){
   if (rendering) { renderPending = true; return; }
   rendering = true;
@@ -2413,6 +2506,7 @@ async function render(){
     { const on = $('.mod .tabs a.on'), m = $('.mod .tabs'); if (on && m && m.scrollWidth > m.clientWidth) m.scrollLeft = on.offsetLeft - m.offsetLeft - 40; }
     fitOmx();
     { const sh = $('.shell'); if (sh) sh.classList.toggle('has-bbar', !!sh.querySelector('.main .bottombar')); }
+    try { mobCards($('.main')); } catch(e){ console.warn('mobCards', e); }
     if (wasOpen) $('.shell').classList.remove('open');
     if (S.keepScroll) window.scrollTo(0, y);
     S.keepScroll = false;
@@ -4984,7 +5078,7 @@ async function pgShared(){
       ${[['', 'Wszystkie', cnt.all], ['none', 'Nieprzypisane', cnt.none], ['transport', SH_OWN.transport, cnt.transport], ['obrot', SH_OWN.obrot, cnt.obrot]].map(([k, l, n]) => `<button class="chip ${SH.fOwner === k ? 'on' : ''}" data-testid="sh-f-${k || 'all'}" data-act="sh-fo" data-k="${k}">${l} <b>${n}</b></button>`).join('')}
       <select data-change="sh-paid" style="width:auto"><option value="">Status: wszystkie</option><option value="paid" ${SH.fPaid === 'paid' ? 'selected' : ''}>Zapłacone</option><option value="unpaid" ${SH.fPaid === 'unpaid' ? 'selected' : ''}>Niezapłacone</option></select>
       <input data-input="sh-q" value="${esc(SH.q)}" placeholder="Szukaj: sprzedawca, numer…" style="flex:1;min-width:170px"></div>
-    ${rows.length ? `<div class="tw"><table data-testid="sh-table"><thead><tr>${['Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', 'Właściciel', 'Status', 'Dodał(a)', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
+    ${rows.length ? `<div class="tw"><table data-testid="sh-table" data-mob="1,0,4"><thead><tr>${['Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', 'Właściciel', 'Status', 'Dodał(a)', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
       : `<div class="panel muted" style="text-align:center">${inMonth.length ? 'Brak faktur dla wybranych filtrów.' : 'Brak faktur w tym miesiącu. Wgraj pliki z Skanie.'}</div>`}
     <p class="fx-note">Status zapłaty ustawiasz w swoim pulpicie (Finanse → Koszty). Tutaj jest tylko podgląd.</p></div></div>`;
 }
@@ -6830,7 +6924,7 @@ function mtDocs(){
     ${[['', 'Wszystkie'], ...Object.keys(MT_KINDS).map(k => [k, k === 'ROZ' ? 'Rozbiór' : k])].map(([k, l]) => `<button class="chip ${MT.kind === k ? 'on' : ''}" data-act="mt-kind" data-k="${k}">${l}</button>`).join('')}
     <input type="month" data-change="mt-month" value="${esc(MT.month)}" style="width:auto" title="Miesiąc">${MT.month ? '<button class="btn sm ghost" data-act="mt-month-x">✕</button>' : ''}
     <input data-input="mt-dq" value="${esc(MT.dq)}" placeholder="Szukaj: numer, dostawca, faktura…" style="flex:1;min-width:180px"></div>
-  ${list.length ? `<div class="tw"><table><thead><tr><th>Numer</th><th>Data</th><th>Magazyn</th><th>Kontrahent / opis</th><th class="num">Wartość netto</th><th>Status</th></tr></thead><tbody>
+  ${list.length ? `<div class="tw"><table data-mob="0,1,4"><thead><tr><th>Numer</th><th>Data</th><th>Magazyn</th><th>Kontrahent / opis</th><th class="num">Wartość netto</th><th>Status</th></tr></thead><tbody>
     ${list.map(d => `<tr data-act="mt-open" data-id="${d.id}" style="cursor:pointer;${d.status === 'anulowany' ? 'opacity:.55' : ''}">
       <td style="white-space:nowrap"><span class="pill ${MT_TONE[d.kind]}">${d.kind}</span> <b>${esc(d.number || '(bez numeru)')}</b></td><td style="white-space:nowrap">${esc(d.doc_date || '')}</td>
       <td class="small">${esc(d.kind === 'MM' ? mtWName(d.warehouse_id) + ' → ' + mtWName(d.warehouse_to_id) : mtWName(d.warehouse_id))}</td>
@@ -7149,6 +7243,7 @@ const MT_ACTS = {
 for (const k of Object.keys(MT_ACTS)) ACT_PERM[k] = 'uzytkownicy';
 ACT_PERM['pk-eq'] = ACT_PERM['pk-save'] = 'uzytkownicy';   // składanie zamówień — na razie tylko administrator
 Object.assign(A, MT_ACTS);
+A['mc-tg'] = el => { const c = el.closest('.mc-card'); if (!c) return; c.classList.toggle('open'); const k = el.dataset.key; if (k) { c.classList.contains('open') ? MC_OPEN.add(k) : MC_OPEN.delete(k); } };
 Object.assign(A, {
   'ph-load'(){ return phLoad(); },
   async 'ph-del'(el){
