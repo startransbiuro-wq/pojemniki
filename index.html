@@ -4623,7 +4623,7 @@ function vehicleStats(){
 // pliki faktur w prywatnym magazynie plików „finanse”. Import: XML z KSeF (FA(2)/FA(3)), ZIP z fakturami, CSV.
 const FIN_CATS = ['Paliwo', 'Naprawy', 'Wynagrodzenia', 'Leasing/Rata', 'Ubezpieczenie', 'Opłaty drogowe', 'Księgowość', 'Telefon/Internet', 'Biuro', 'Inne'];
 const FIN_MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
-const FIN = { costs: null, cats: null, eur: 0, tab: null, month: null, f: { paid: '', ksef: '', cat: '', q: '', min: '', max: '' }, showF: false, open: new Set(), bulk: null, user: null };
+const FIN = { costs: null, cats: null, eur: 0, tab: null, month: null, f: { paid: '', ksef: '', cat: '', q: '', min: '', max: '' }, showF: false, open: new Set(), bulk: null, user: null, payDay: '' };
 const finId = () => (crypto.randomUUID ? crypto.randomUUID() : 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2));
 const finToday = () => ymd(new Date());
 async function finCheck(){
@@ -4820,7 +4820,7 @@ function finMonthCosts(){
   const F = FIN.f, tab = FIN.tab;
   return FIN.costs.filter(c => tab === 'realne' ? (c.type || 'realne') === 'realne' : (c.type === 'księgowe' || (c.also_accountant && (c.type || 'realne') === 'realne')))
     .filter(c => {
-      if (!(c.date || '').startsWith(FIN.month)) return false;
+      if (FIN.payDay) { if (c.due_date !== FIN.payDay || c.paid) return false; } else if (!(c.date || '').startsWith(FIN.month)) return false;
       if (F.paid === 'paid' && !c.paid) return false; if (F.paid === 'unpaid' && c.paid) return false;
       if (F.ksef === 'yes' && !c.ksef) return false; if (F.ksef === 'no' && c.ksef) return false;
       if (F.cat && c.category !== F.cat) return false;
@@ -4875,6 +4875,7 @@ async function pgFinance(){
     <div class="row" style="gap:6px;flex-wrap:wrap">
       <button class="btn pri" data-act="fin-new">+ Dodaj koszt</button>
       <button class="btn" data-act="fin-bulk">Dodaj zbiorowo</button>
+      ${payPicker('fin', FIN.payDay)}
       <label class="btn" style="position:relative;overflow:hidden;cursor:pointer">⤓ Importuj CSV / XML / ZIP<input type="file" data-change="fin-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
       <button class="btn" data-act="fin-cats">Kategorie</button>
       <button class="btn ghost" data-act="fin-eur" title="Kurs EUR do przeliczania sum">€ ${er ? er.toFixed(4) : 'kurs'}</button>
@@ -4902,6 +4903,7 @@ async function pgFinance(){
     <label class="l small">Kategoria<select data-change="fin-f" data-k="cat"><option value="">Wszystkie</option>${FIN.cats.map(c => `<option ${F.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="l small">Brutto od (zł)<input type="number" step="0.01" data-change="fin-f" data-k="min" value="${esc(F.min)}" placeholder="np. 100"></label>
     <label class="l small">Brutto do (zł)<input type="number" step="0.01" data-change="fin-f" data-k="max" value="${esc(F.max)}" placeholder="np. 5000"></label></div>` : ''}
+  ${payBanner('fin', FIN.payDay, list.length, (() => { const m = {}; list.forEach(c => { const k = c.currency || 'PLN'; m[k] = (m[k] || 0) + (+c.amount_gross || 0); }); return Object.entries(m).map(([k, v]) => fMoney(v, k)).join(' + '); })())}
   ${list.length ? `<div class="tw"><table><thead><tr>${['', 'Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', tab === 'księgowe' ? 'Rozliczenie' : 'Płatność', 'Księgowy', 'Plik', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td colspan="4"><b>Razem</b> · ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</td><td class="num" style="white-space:nowrap"><b>${total(net)}</b></td><td class="num" style="white-space:nowrap"><b>${total(gross)}</b></td><td colspan="4"></td></tr></tfoot></table></div>`
     : `<div class="panel muted" style="text-align:center">Brak kosztów w tym miesiącu — ${tab === 'realne' ? 'koszty realne' : 'koszty do księgowego'}.</div>`}</div></div>`;
@@ -5067,7 +5069,7 @@ const SH_URL = 'https://kykwfzjpkhrmsiovxlae.supabase.co';
 const SH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5a3dmempwa2hybXNpb3Z4bGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTY1NzMsImV4cCI6MjA5NzI3MjU3M30.tlFy0eMAS5g-XHFeugYGKyAPl-qhlotGyX_DXLCRcpc';
 const SH_H = { 'Content-Type': 'application/json', apikey: SH_KEY, Authorization: 'Bearer ' + SH_KEY };
 const SH_OWN = { transport: 'Transport', obrot: 'DRÓB' };
-const SH = { showSup: prefs.get('shSup') === '1', list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null, ks: null, ksBusy: false, ksMsg: '', ksStop: false, ksAutoAt: 0 };
+const SH = { showSup: prefs.get('shSup') === '1', list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null, payDay: '', ks: null, ksBusy: false, ksMsg: '', ksStop: false, ksAutoAt: 0 };
 const shWho = () => (Auth.user && Auth.user.display_name) || '';
 const shClean = o => { const c = { ...o }; delete c._id; delete c._at; return c; };
 async function shGet(){
@@ -5111,7 +5113,7 @@ async function ksSync(force, mo){
       const sum = 'KSeF' + (mo ? ' (' + mo + ')' : '') + ': ' + (tAdd ? 'dodano ' + tAdd + ' nowych faktur' : 'brak nowych faktur') + (tEnr ? ', uzupełniono ' + tEnr : '');
       SH.ks = await ksStatus(); await shLoad(); try { await shSync(); } catch(e){}
       if (j.errors && j.errors.length) { ksSetMsg('KSeF: ' + j.errors[0]); break; }
-      if (!mo || !j.pending || SH.ksStop) { ksSetMsg(sum + (j.pending ? ' — jeszcze ' + j.pending + ' do pobrania, kliknij ponownie za chwilę' : '') + '.'); break; }
+      if (!j.pending || SH.ksStop) { ksSetMsg(sum + (j.pending ? ' — jeszcze ' + j.pending + ' do pobrania, kliknij ponownie za chwilę' : '') + '.'); break; }
       const wait = window.__KS_WAIT || 65;
       for (let sec = wait; sec > 0 && !SH.ksStop; sec--) { ksSetMsg(sum + ' — jeszcze ' + j.pending + ' do pobrania, następna partia za ' + sec + ' s'); await new Promise(r => setTimeout(r, 1000)); }
       if (SH.ksStop) { ksSetMsg(sum + ' — zatrzymano, jeszcze ' + j.pending + ' do pobrania.'); break; }
@@ -5205,7 +5207,7 @@ async function pgShared(){
     if (!SH.ksBusy && SH.ks && !SH.ks.missing && SH.ks.at && Date.now() - Date.parse(SH.ks.at) > 60 * 60e3 && Date.now() - SH.ksAutoAt > 10 * 60e3) { SH.ksAutoAt = Date.now(); ksSync(false); }   // karta otwarta dłużej: co godzinę
     await shLoad(); try { if (DEL.sup) await delIngest(SH.list); } catch(e){} await shSync(); render();
   }, 15000);
-  const live = (SH.list || []).filter(s => !s.deleted), inMonth = live.filter(s => (s.date || '').startsWith(SH.month));
+  const live = (SH.list || []).filter(s => !s.deleted), inMonth = SH.payDay ? live.filter(s => s.due_date === SH.payDay && !s.paid && !s.struck) : live.filter(s => (s.date || '').startsWith(SH.month));
   const cnt = { all: inMonth.length, none: inMonth.filter(s => !s.owner).length, transport: inMonth.filter(s => s.owner === 'transport').length, obrot: inMonth.filter(s => s.owner === 'obrot').length };
   const rows = inMonth.filter(s => {
     if (SH.fOwner === 'none' && s.owner) return false; if (SH.fOwner && SH.fOwner !== 'none' && s.owner !== SH.fOwner) return false;
@@ -5232,7 +5234,9 @@ async function pgShared(){
       <label class="btn pri" style="position:relative;overflow:hidden;cursor:pointer">⤓ Wgraj pliki (CSV / XML / ZIP)<input data-testid="sh-upload" type="file" data-change="sh-import" multiple accept=".csv,.xml,.zip,text/csv,text/xml,application/xml,application/zip,application/x-zip-compressed" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
       ${SH.ks && !SH.ks.missing ? `<button class="btn pri" data-testid="sh-ksef" data-act="sh-ksef" ${SH.ksBusy ? 'disabled' : ''} style="background:#0E7C66" title="Pobierz z KSeF faktury zakupowe wystawione w miesiącu ${esc(SH.month)} (zmień miesiąc strzałkami na liście)">${SH.ksBusy ? '⟳ KSeF…' : '☁ Pobierz z KSeF (' + esc(SH.month) + ')'}</button>` : ''}
       ${SH.ksBusy ? `<button class="btn" data-testid="sh-ksef-stop" data-act="sh-ksef-stop" title="Zatrzymaj pobieranie kolejnych partii">■ Zatrzymaj</button>` : ''}
+      ${payPicker('sh', SH.payDay)}
       <button class="btn" data-act="sh-refresh" title="Odśwież">⟳</button></div></div>
+    ${payBanner('sh', SH.payDay, rows.length, '')}
     ${SH.ks && !SH.ks.missing ? `<div class="fx-note" data-testid="sh-ksef-status" style="margin:-4px 4px 8px;${SH.ks.ok === false ? 'color:var(--red)' : ''}">☁ KSeF: ${SH.ks.at ? 'ostatnia synchronizacja ' + esc(ksWhen(SH.ks.at)) + (SH.ks.ok === false ? ' — BŁĄD: ' + esc((SH.ks.errors && SH.ks.errors[0]) || 'nieznany') : (SH.ks.added ? ' · dodano ' + SH.ks.added : '')) + ' · automatycznie co godzinę' : 'jeszcze nie uruchomiono'}<span id="sh-ksmsg" data-testid="sh-ksef-msg" style="margin-left:8px;color:var(--green)">${esc(SH.ksMsg)}</span></div>` : ''}
     ${SH.err ? `<div class="fx-card" data-testid="sh-err" style="border-color:var(--red);color:var(--red);font-size:12px">${esc(SH.err)}</div>` : ''}
     ${SH.msg ? `<div class="fx-card" style="color:var(--green);font-size:12px">${esc(SH.msg)}</div>` : ''}
@@ -5247,7 +5251,7 @@ async function pgShared(){
       <tfoot><tr data-testid="sh-sum"><td colspan="3"><b>Razem: ${sums.n} ${sums.n === 1 ? 'faktura' : 'faktur'}</b>${sums.skipped ? ` <span class="muted small">(pominięto skreślone: ${sums.skipped})</span>` : ''}</td>
         <td class="num" style="white-space:nowrap" data-testid="sh-sum-net"><b>${Object.entries(sums.m).map(([c, o]) => `<div>${shMoney(o.net)} ${c === 'PLN' ? 'zł' : esc(c)}</div>`).join('')}</b></td>
         <td class="num" style="white-space:nowrap" data-testid="sh-sum-gross"><b>${Object.entries(sums.m).map(([c, o]) => `<div>${shMoney(o.gross)} ${c === 'PLN' ? 'zł' : esc(c)}</div>`).join('')}</b></td><td colspan="4"></td></tr></tfoot></table></div>`
-      : `<div class="panel muted" style="text-align:center">${inMonth.length ? 'Brak faktur dla wybranych filtrów.' : 'Brak faktur w tym miesiącu. Wgraj pliki z Skanie.'}</div>`}
+      : `<div class="panel muted" style="text-align:center">${inMonth.length ? 'Brak faktur dla wybranych filtrów.' : (SH.payDay ? 'Brak niezapłaconych faktur z terminem płatności ' + payDmy(SH.payDay) + '.' : 'Brak faktur w tym miesiącu. Wgraj pliki z Skanie.')}</div>`}
     <p class="fx-note">Status zapłaty ustawiasz w swoim pulpicie (Finanse → Koszty). Tutaj jest tylko podgląd.</p></div></div>`;
 }
 async function shImport(input){
@@ -5303,6 +5307,36 @@ document.addEventListener('click', e => {   // klik w dowolne miejsce wiersza fa
   const tr = e.target.closest && e.target.closest('tr[data-rowopen]'); if (!tr || e.target.closest('button, a, input, select, textarea, label, [data-act]')) return;
   const set = tr.dataset.rowopen === 'sh' ? SH.open : FIN.open, id = tr.dataset.id; set.has(id) ? set.delete(id) : set.add(id); S.keepScroll = true; render();
 });
+// ── Filtr „Zapłać”: faktury z terminem płatności w wybranym dniu (niezapłacone) ──
+const PAYUI = { open: null, top: 0, right: 8, custom: '' };
+function payAdd(d, n){ const [y, m, dd] = d.split('-').map(Number), t = new Date(y, m - 1, dd + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+const payDmy = d => { const [y, m, dd] = String(d || '').split('-'); return dd ? dd + '.' + m + '.' + y : ''; };
+function payPopRender(){   // menu jest dołączone do <body> (poza kartami o efekcie szkła, które przycinają/przesuwają elementy fixed)
+  const old = document.getElementById('pay-pop'); if (old) old.remove();
+  if (!PAYUI.open) return;
+  const kind = PAYUI.open, value = (kind === 'sh' ? SH : FIN).payDay, t = finToday(), opts = [['Dziś', t], ['Jutro', payAdd(t, 1)], ['Pojutrze', payAdd(t, 2)]];
+  const d = document.createElement('div'); d.id = 'pay-pop'; d.className = 'pay-menu'; d.setAttribute('data-testid', 'pay-menu');
+  d.style.cssText = `position:fixed;top:${PAYUI.top}px;right:${PAYUI.right}px;z-index:100000;background:#fff;color:#0F1A24;border:1px solid #D5DAE1;border-radius:12px;padding:8px;min-width:240px;box-shadow:0 8px 24px rgba(0,0,0,.25)`;
+  d.innerHTML = `<div class="small" style="opacity:.6;margin:2px 4px 6px">Termin płatności w dniu:</div>
+      ${opts.map(([l, x]) => `<button class="btn" data-testid="pay-${l}" data-act="pay-set" data-k="${kind}" data-d="${x}" style="display:flex;justify-content:space-between;width:100%;margin-bottom:4px;${value === x ? 'background:#E6F4EF;border-color:#0E7C66' : ''}"><span>${l}</span><span style="opacity:.6">${payDmy(x)}</span></button>`).join('')}
+      <div style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid #E5E8EC"><input type="date" id="pay-custom" data-testid="pay-custom" value="${esc(PAYUI.custom || value || t)}" style="flex:1"><button class="btn pri" data-testid="pay-custom-ok" data-act="pay-custom-ok" data-k="${kind}">OK</button></div>`;
+  document.body.appendChild(d);
+}
+function payPicker(kind, value){
+  return `<span style="display:inline-flex;gap:4px;align-items:center"><button class="btn" data-testid="${kind}-pay" data-act="pay-toggle" data-k="${kind}" style="${value ? 'background:#0E7C66;color:#fff;border-color:#0E7C66' : ''}" title="Pokaż faktury z terminem płatności w wybranym dniu">💳 Zapłać${value ? ': ' + payDmy(value) : ''}</button>${value ? `<button class="btn ghost" data-testid="pay-clear" data-act="pay-clear" data-k="${kind}" title="Wyłącz filtr „Zapłać”">✕</button>` : ''}</span>`;
+}
+function payBanner(kind, value, count, sums){
+  if (!value) return '';
+  return `<div class="fx-card" data-testid="${kind}-pay-banner" style="border-color:#0E7C66;background:rgba(14,124,102,.08);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;padding:8px 12px">💳 <span>Do zapłacenia w dniu <b>${payDmy(value)}</b>: <b>${count}</b> ${count === 1 ? 'faktura' : 'faktur'}${sums ? ' · suma brutto ' + sums : ''} <span class="muted">(niezapłacone, z wszystkich miesięcy)</span></span><button class="btn sm" data-act="pay-clear" data-k="${kind}" style="margin-left:auto">Pokaż wszystkie</button></div>`;
+}
+const PAY_ACTS = {
+  'pay-toggle'(el){ if (PAYUI.open === el.dataset.k) { PAYUI.open = null; } else { const r = el.getBoundingClientRect(); PAYUI.open = el.dataset.k; PAYUI.top = Math.round(r.bottom + 4); PAYUI.right = Math.max(8, Math.round(window.innerWidth - r.right)); } payPopRender(); S.keepScroll = true; render(); },
+  'pay-set'(el){ (el.dataset.k === 'sh' ? SH : FIN).payDay = el.dataset.d; PAYUI.open = null; payPopRender(); S.keepScroll = true; render(); },
+  'pay-custom-ok'(el){ const v = ($('#pay-custom') || {}).value; if (!v) return; (el.dataset.k === 'sh' ? SH : FIN).payDay = v; PAYUI.custom = v; PAYUI.open = null; payPopRender(); S.keepScroll = true; render(); },
+  'pay-clear'(el){ (el.dataset.k === 'sh' ? SH : FIN).payDay = ''; PAYUI.open = null; payPopRender(); S.keepScroll = true; render(); },
+};
+document.addEventListener('click', e => { if (PAYUI.open && !e.target.closest('.pay-menu') && !e.target.closest('[data-act="pay-toggle"]')) { PAYUI.open = null; payPopRender(); } });
+window.addEventListener('hashchange', () => { if (PAYUI.open) { PAYUI.open = null; payPopRender(); } });
 const FIN_ACTS = {
   'fin-new'(){ finCostForm(null); },
   'fin-edit'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (c) finCostForm(c); },
@@ -6961,7 +6995,7 @@ document.addEventListener('input', e => {
   if (k === 'd-qty') S.draft.qty = e.target.value;
   if (k === 'd-pal') S.draft.pal = e.target.value;
 });
-Object.assign(A, FIN_ACTS, SH_ACTS);
+Object.assign(A, FIN_ACTS, SH_ACTS, PAY_ACTS);
 /* =====================================================================
    MAGAZYN TOWARÓW (beta) — tylko administrator (uprawnienie „Użytkownicy”)
    Dokumenty: PZ (zakup), PW, RW, MM (przesunięcie), ROZ (rozbiór). Stany liczone z zatwierdzonych dokumentów,
