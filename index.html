@@ -903,7 +903,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28i';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28j';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -1028,10 +1028,10 @@ function createSupabaseAdapter(){
       return out;
     },
     async get(t, id) { return chk(await client.from(t).select(COLS[t] || '*').eq('id', id).maybeSingle()); },
-    async insert(t, row) { DB_DIRTY = true; return chk(await client.from(t).insert(row).select(COLS[t] || '*').single()); },
-    async update(t, id, patch) { DB_DIRTY = true; return chk(await client.from(t).update(patch).eq('id', id).select(COLS[t] || '*').single()); },
-    async remove(t, id) { DB_DIRTY = true; chk(await client.from(t).delete().eq('id', id)); },
-    async rpc(name, args) { const r = chk(await client.rpc(name, args || {})); if (!/^(staff_sync|driver_get|driver_care|driver_my_balance|driver_foreign|driver_client_history|wh_get|wh_supplier_history|link_roles|driver_todo|fin_me|client_get|client_avail|sales_avail|staff_employee_links|staff_office_driver_tokens|staff_my_driver_token)$/.test(name)) DB_DIRTY = true; return r; },
+    async insert(t, row) { DB_DIRTY = true; OWN_WRITE_AT = Date.now(); return chk(await client.from(t).insert(row).select(COLS[t] || '*').single()); },
+    async update(t, id, patch) { DB_DIRTY = true; OWN_WRITE_AT = Date.now(); return chk(await client.from(t).update(patch).eq('id', id).select(COLS[t] || '*').single()); },
+    async remove(t, id) { DB_DIRTY = true; OWN_WRITE_AT = Date.now(); chk(await client.from(t).delete().eq('id', id)); },
+    async rpc(name, args) { const r = chk(await client.rpc(name, args || {})); if (!/^(staff_sync|driver_get|driver_care|driver_my_balance|driver_foreign|driver_client_history|wh_get|wh_supplier_history|link_roles|driver_todo|fin_me|client_get|client_avail|sales_avail|staff_employee_links|staff_office_driver_tokens|staff_my_driver_token)$/.test(name)) { DB_DIRTY = true; OWN_WRITE_AT = Date.now(); } return r; },
     subscribe(f) {
       // tylko małe tabele (bez zdjęć!) — reszta przychodzi przez pobieranie zmian
       let ch = client.channel('zmiany');
@@ -1066,6 +1066,15 @@ const SyncCache = (() => {
   };
 })();
 let DB_DIRTY = false;   // po każdym zapisie następne odświeżenie pobiera zmiany od razu
+// Szybkie przełączanie zakładek (jak w Transport Manager): ekran rysuje się od razu z danych w pamięci,
+// a zmiany z bazy dociągają się w tle i — tylko jeśli coś się zmieniło — ekran odświeża się sam.
+// Wyjątek: tuż po własnym zapisie czekamy na świeże dane, żeby zapisany wpis był od razu widoczny.
+let OWN_WRITE_AT = 0, NAV_FAST = false, BG_SYNC = null;
+function bgSync(){
+  if (BG_SYNC || db.kind !== 'supabase' || !SYNC.data) return;
+  const before = SYNC.data;
+  BG_SYNC = api.all().then(d => { if (d !== before) scheduleRender(); }).catch(() => {}).finally(() => { BG_SYNC = null; });
+}
 
 /* ---- Funkcje "kierowcy" (w Supabase to funkcje SQL o tych samych nazwach) ---- */
 const sumBal = (mv, cid) => mv.filter(m => m.contractor_id === cid).reduce((a, m) => a + (+m.qty_out || 0) - (+m.qty_in || 0), 0);
@@ -1578,6 +1587,7 @@ const api = {
     if (db.kind !== 'supabase') return api.allFull();
     const now = Date.now(), Y = SYNC;
     if (Y.data && !DB_DIRTY && now - Y.at < 1500) return Y.data;          // kilka renderów pod rząd — bez nowych zapytań
+    if (Y.data && NAV_FAST && now - OWN_WRITE_AT > 4000) { NAV_FAST = false; if (DB_DIRTY || now - Y.at > 3000) setTimeout(bgSync, 0); return Y.data; }   // zmiana zakładki — od razu
     if (!Y.data && !Y.triedCache && Auth.user) {   // po odświeżeniu: dane z pamięci przeglądarki + same zmiany z bazy
       Y.triedCache = true;
       const c = await SyncCache.load(Auth.user.id);
@@ -2505,7 +2515,7 @@ async function render(){
     if (page === 'm') { await renderWarehouseLink(arg); await roleSwitch('m', arg); return; }
     if (page === 'z' || page === 'h') { document.documentElement.classList.add('lnk'); if (CL.mode !== page) { CL.st = null; CL.mode = page; } await renderClientLink(arg); return; }
     if (!(await Auth.ensure())) return;
-    S.data = await api.all();
+    S.data = await api.all(); NAV_FAST = false;
     if (S.finFor !== Auth.user.id) { S.finFor = Auth.user.id; S.finOk = await finCheck(); }   // moduł Finanse — tylko wybrane osoby
     if (can('magazyn')) checkNotifications();
     const pending = S.data.trips.filter(t => (t.status === 'oczekuje' || t.status === 'powrot') && !(Auth.user.employee_id && t.driver_id === Auth.user.employee_id && !hasPos(S.data.employees.find(e => e.id === Auth.user.employee_id), 'magazynier'))).length;
@@ -8342,9 +8352,12 @@ const Auth = {
     if (db.kind === 'supabase') {
       const { data } = await db.client.auth.getSession();
       if (!data.session) { this.user = null; this.renderLogin(); return false; }
+      // profil (uprawnienia) z bazy najwyżej co 60 s — wcześniej przy każdym kliknięciu zakładki
+      if (this.user && this._uid === data.session.user.id && Date.now() - (this._at || 0) < 60000) return this.user.active !== false;
       let rows = [], err = null;
       try { rows = await db.list('app_users', { eq: { auth_user_id: data.session.user.id } }); } catch(e){ err = e.message; }
-      this.user = rows[0] || null;
+      if (err && this.user && this._uid === data.session.user.id) return true;   // chwilowy brak sieci — zostań przy znanym profilu
+      this.user = rows[0] || null; this._uid = data.session.user.id; this._at = Date.now();
       if (!this.user) { this.renderBlocked(err ? `Nie udało się odczytać profilu: ${err}` : `Konto ${data.session.user.email} jest zalogowane, ale nie ma profilu w aplikacji. Administrator musi dodać je w zakładce Użytkownicy (albo powiązać w tabeli app_users).`); return false; }
       if (!this.user.active) { this.renderBlocked('To konto jest zablokowane. Odblokuje je administrator w zakładce Użytkownicy.'); return false; }
       return true;
@@ -8453,7 +8466,7 @@ async function boot(){
     const every = pg === 'k' ? (waiting ? 1 : 12) : pg === 'm' ? 2 : db.kind === 'supabase' ? (pg === 'moj' && waiting ? 1 : 4) : 0;
     if (every && tick % every === 0) scheduleRender();
   }, 5000);
-  window.addEventListener('hashchange', () => { S.draft = {}; closeModal(); window.scrollTo(0, 0); render(); });
+  window.addEventListener('hashchange', () => { S.draft = {}; closeModal(); window.scrollTo(0, 0); NAV_FAST = true; render(); });
   render();
 }
 boot().catch(e => { $('#app').innerHTML = `<div class="drv"><h1>Nie udało się uruchomić</h1><p class="sub">${esc(e.message)}</p></div>`; });
