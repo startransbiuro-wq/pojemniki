@@ -742,7 +742,21 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 .fx input:not([type=checkbox]):not([type=radio]):not([type=file]),html.gl #modal input:not([type=checkbox]):not([type=radio]):not([type=file]),.fx select,html.gl #modal select,.fx textarea,html.gl #modal textarea{background:rgba(255,255,255,.86);border:1px solid rgba(10,50,80,.20);border-radius:13px;padding:6px 10px;font-size:12px;font-weight:400;color:#0F1A24;outline:none;transition:border-color .15s,box-shadow .15s}
 .fx input:focus,html.gl #modal input:focus,.fx select:focus,html.gl #modal select:focus,.fx textarea:focus,html.gl #modal textarea:focus{border-color:#178A5E;box-shadow:0 0 0 3px rgba(23,138,94,.14)}
 .fx input[type=checkbox],html.gl #modal input[type=checkbox],.fx input[type=radio],html.gl #modal input[type=radio]{accent-color:#178A5E}
-.fx select[data-change=fin-mm],.fx select[data-change=fin-yy]{font-size:17px;font-weight:500;padding:9px 14px;height:46px}
+.fx .mp{position:relative;display:inline-block}
+.fx .mp-bar{display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,.82);border:1px solid rgba(10,50,80,.18);border-radius:16px;padding:3px}
+.fx .mp-bar .btn{border:0;background:transparent;border-radius:12px;padding:6px 12px;font-size:17px;font-weight:500}
+.fx .mp-bar .btn:hover,.fx .mp-cur:hover{background:rgba(10,50,80,.07)}
+.fx .mp-cur{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:158px;border:0;background:transparent;border-radius:12px;padding:6px 14px;font-size:16px;font-weight:600;color:#0F1A24;cursor:pointer}
+.fx .mp-car{font-size:11px;opacity:.55}
+.fx .mp-pop{position:absolute;z-index:30;top:calc(100% + 8px);right:0;width:284px;padding:14px;border-radius:22px;background:linear-gradient(150deg,rgba(255,255,255,.97),rgba(246,250,252,.94));-webkit-backdrop-filter:blur(30px) saturate(125%);backdrop-filter:blur(30px) saturate(125%);border:1px solid rgba(255,255,255,.9);box-shadow:0 24px 60px rgba(40,80,110,.22)}
+.fx .mp-yr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:16px}
+.fx .mp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.fx .mp-m{border:1px solid rgba(10,50,80,.14);background:rgba(255,255,255,.8);border-radius:13px;padding:10px 0;font-size:13px;font-weight:600;color:#2A3846;cursor:pointer;font-family:inherit}
+.fx .mp-m:hover{border-color:rgba(10,50,80,.38)}
+.fx .mp-m.now{border-color:#178A5E;color:#178A5E}
+.fx .mp-m.on{background:linear-gradient(135deg,#1FA06F,#128056);border-color:transparent;color:#fff;box-shadow:0 2px 10px rgba(18,128,86,.35)}
+.fx .mp-foot{margin-top:10px;text-align:center}
+@media (max-width:760px){.fx .mp-pop{position:fixed;left:50%;right:auto;top:26%;transform:translateX(-50%);width:min(310px,90vw)}}
 .fx .stats{display:flex;flex-wrap:wrap;gap:10px;background:none;border:0;border-radius:0;overflow:visible;margin-bottom:10px!important}
 .fx .stat{background:rgba(255,255,255,.62);border:1px solid rgba(10,50,80,.08);border-radius:20px;padding:8px 14px;display:flex;flex-direction:column-reverse;min-width:210px}
 .fx .stat b{font-size:20px!important;font-weight:400;margin:0;font-stretch:100%;line-height:1.25}.fx .stat>span{font-size:11px;color:#5B6876}
@@ -4790,6 +4804,18 @@ async function finReadFile(file, out, warn){
 }
 // ---- widok ----
 const fMoney = (v, cur) => `${(+v || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur === 'EUR' ? '€' : 'zł'}`;
+// opis zbudowany automatycznie z nazw pozycji XML (jedna linia po przecinkach) — nie jest „własnym” opisem
+const finAutoDesc = c => ((c && c.items) || []).map(i => i.name).filter(Boolean).join(', ').slice(0, 140);
+const finOwnDesc = c => (c && c.description && c.description !== finAutoDesc(c)) ? c.description : '';
+// tabela pozycji faktury (jak w rozwinięciu Faktur wspólnych): każda pozycja w osobnym wierszu, ilość i cena jednostkowa
+function finItemsTable(items, currency){
+  const cur = currency === 'EUR' ? '€' : 'zł';
+  return `<div class="tw" style="max-height:260px;overflow:auto"><table style="width:100%;font-size:12px" data-mob="off"><thead><tr>${['Lp.', 'Pozycja', 'Ilość', 'Cena netto', 'Netto', 'VAT', 'Brutto'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>
+    ${items.map((it, i) => { const n = parseFloat(it.net) || 0, r = parseFloat(it.vat_rate), vt = it.vat !== '' && it.vat != null ? parseFloat(it.vat) : (isNaN(r) ? 0 : n * r / 100), gr = it.gross !== '' && it.gross != null ? parseFloat(it.gross) : n + vt;
+      return `<tr><td>${esc(it.nr || i + 1)}</td><td>${esc(it.name || '–')}${it.gtu ? ` <span class="pill p-grey">${esc(it.gtu)}</span>` : ''}</td><td style="white-space:nowrap">${esc(it.qty || '')} ${esc(it.unit || '')}</td>
+        <td class="num">${it.price_net !== '' && it.price_net != null ? (+it.price_net).toFixed(2) : '–'}</td><td class="num">${n.toFixed(2)}</td><td>${isNaN(r) ? esc(it.vat_rate || '–') : r + '%'}</td><td class="num"><b>${gr.toFixed(2)} ${cur}</b></td></tr>`; }).join('')}</tbody></table></div>`;
+}
+const finDmy = d => String(d || '').split('-').reverse().join('.');
 function finMonthCosts(){
   const F = FIN.f, tab = FIN.tab;
   return FIN.costs.filter(c => tab === 'realne' ? (c.type || 'realne') === 'realne' : (c.type === 'księgowe' || (c.also_accountant && (c.type || 'realne') === 'realne')))
@@ -4819,22 +4845,22 @@ async function pgFinance(){
   const [yy, mm] = FIN.month.split('-'), y0 = +finToday().slice(0, 4);
   const nAct = [F.paid, F.ksef, F.cat, F.q, F.min, F.max].filter(x => x !== '').length;
   const pill = (on, a, b, act, id, tone) => `<button class="pill ${on ? 'p-' + (tone || 'green') : 'p-grey'}" style="border:0;cursor:pointer" data-act="${act}" data-id="${id}">${on ? a : b}</button>`;
-  const rows = list.map(c => { const open = FIN.open.has(c.id), hasDet = (c.items && c.items.length) || c.ksef_number;
+  const rows = list.map(c => { const open = FIN.open.has(c.id), hasDet = (c.items && c.items.length) || c.ksef_number || finOwnDesc(c);
     return `<tr>
-      <td style="width:26px;padding-right:0">${hasDet ? `<button class="btn sm ghost" data-act="fin-open" data-id="${c.id}" title="${open ? 'Zwiń' : 'Pokaż pozycje faktury'}" style="padding:2px 6px">${open ? '▴' : '▾'}</button>` : ''}</td>
+      <td style="width:26px;padding-right:0">${hasDet ? `<button class="btn sm ghost" data-act="fin-open" data-id="${c.id}" title="${open ? 'Zwiń' : 'Pokaż szczegóły faktury'}" style="padding:2px 6px">${open ? '▴' : '▾'}</button>` : ''}</td>
       <td style="white-space:nowrap">${esc(c.date || '')}</td>
       <td>${c.category ? `<span class="pill p-grey">${esc(c.category)}</span>` : '–'}</td>
       <td>${esc(c.seller || '–')}</td>
       <td style="font-family:monospace;font-size:11px">${esc(c.invoice_number || '–')}</td>
-      <td style="max-width:220px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.description || '')}">${esc(c.description || '–')}</div></td>
       <td class="num" style="white-space:nowrap">${c.amount_net !== '' && c.amount_net != null ? fMoney(c.amount_net, c.currency) : '–'}</td>
       <td class="num" style="white-space:nowrap"><b>${fMoney(c.amount_gross, c.currency)}</b></td>
-      <td>${pill(c.paid, tab === 'księgowe' ? '✓ Rozliczony' : '✓ Zapłacony', tab === 'księgowe' ? '✗ Nierozliczony' : '✗ Niezapłacony', 'fin-paid', c.id).replace('p-grey', c.paid ? 'p-grey' : 'p-red')}</td>
+      <td>${pill(c.paid, tab === 'księgowe' ? '✓ Rozliczony' : '✓ Zapłacony', tab === 'księgowe' ? '✗ Nierozliczony' : '✗ Niezapłacony', 'fin-paid', c.id).replace('p-grey', c.paid ? 'p-grey' : 'p-red')}${c.paid && c.paid_date ? `<div class="small muted" style="font-size:10px;margin-top:2px;white-space:nowrap">${esc(finDmy(c.paid_date))}</div>` : ''}</td>
       <td style="white-space:nowrap">${tab === 'realne' ? `${pill(c.also_accountant, '✓ Księgowy', '– Księgowy', 'fin-acc', c.id)} <button class="pill p-blue" style="border:0;cursor:pointer" data-act="fin-only-acc" data-id="${c.id}" title="Przenieś tylko do kosztów księgowych">→ Tylko księgowy</button>` : c.also_accountant ? '<span class="pill p-blue">z realnych</span>' : ''}</td>
       <td>${pill(c.ksef, '✓ KSeF', '– KSeF', 'fin-ksef', c.id)}</td>
       <td>${c.doc_path || c.doc_file ? `<button class="btn sm ghost" data-act="fin-doc" data-id="${c.id}" title="Podgląd dokumentu">📄</button>` : '<span class="muted small">–</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sm" data-act="fin-edit" data-id="${c.id}" title="Edytuj">✎</button> <button class="btn sm ghost" data-act="fin-del" data-id="${c.id}" title="Usuń">🗑</button></td></tr>
-      ${open ? `<tr><td colspan="13" style="background:var(--panel2);padding:8px 14px 12px 34px">
+      ${open ? `<tr><td colspan="12" style="background:var(--panel2);padding:8px 14px 12px 34px">
+        ${finOwnDesc(c) ? `<div style="margin:0 0 8px;font-size:13px"><span class="small muted">Opis:</span> <b style="font-weight:600">${esc(finOwnDesc(c))}</b></div>` : ''}
         ${c.items && c.items.length ? `<table style="width:100%;font-size:12px"><thead><tr>${['Lp.', 'Pozycja', 'Ilość', 'Cena netto', 'Netto', 'VAT', 'Brutto'].map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>
           ${c.items.map((it, i) => { const n = parseFloat(it.net) || 0, r = parseFloat(it.vat_rate), vt = it.vat !== '' && it.vat != null ? parseFloat(it.vat) : (isNaN(r) ? 0 : n * r / 100), gr = it.gross !== '' && it.gross != null ? parseFloat(it.gross) : n + vt;
             return `<tr><td>${esc(it.nr || i + 1)}</td><td>${esc(it.name || '–')}${it.gtu ? ` <span class="pill p-grey">${esc(it.gtu)}</span>` : ''}</td><td>${esc(it.qty || '')} ${esc(it.unit || '')}</td>
@@ -4852,11 +4878,15 @@ async function pgFinance(){
     </div></div>
   <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
     <div class="row" style="gap:6px">${[['realne', 'Koszty realne'], ['księgowe', 'Koszty do księgowego']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="fin-tab" data-k="${k}">${l}</button>`).join('')}</div>
-    <div class="row" style="gap:6px;align-items:center">
-      <button class="btn" data-act="fin-mon" data-d="-1" aria-label="Poprzedni miesiąc">‹</button>
-      <select data-change="fin-mm" style="width:auto;font-weight:700">${FIN_MONTHS.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${+mm === i + 1 ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <select data-change="fin-yy" style="width:auto;font-weight:700">${Array.from({ length: 7 }, (_, i) => y0 - 4 + i).map(y => `<option ${+yy === y ? 'selected' : ''}>${y}</option>`).join('')}</select>
-      <button class="btn" data-act="fin-mon" data-d="1" aria-label="Następny miesiąc">›</button></div></div>
+    <div class="mp">
+      <div class="mp-bar">
+        <button class="btn" data-act="fin-mon" data-d="-1" aria-label="Poprzedni miesiąc">‹</button>
+        <button class="mp-cur" data-testid="fin-mp" data-act="fin-mp" aria-haspopup="true" aria-expanded="${FIN.mpOpen ? 'true' : 'false'}" title="Wybierz miesiąc">${FIN_MONTHS[+mm - 1]} ${yy}<span class="mp-car">▾</span></button>
+        <button class="btn" data-act="fin-mon" data-d="1" aria-label="Następny miesiąc">›</button></div>
+      ${FIN.mpOpen ? `<div class="mp-pop" data-testid="fin-mp-pop" role="dialog" aria-label="Wybór miesiąca">
+        <div class="mp-yr"><button class="btn sm ghost" data-act="fin-mpy" data-d="-1" aria-label="Poprzedni rok">‹</button><b>${FIN.mpYear}</b><button class="btn sm ghost" data-act="fin-mpy" data-d="1" aria-label="Następny rok">›</button></div>
+        <div class="mp-grid">${FIN_MONTHS.map((n, i) => { const v = `${FIN.mpYear}-${String(i + 1).padStart(2, '0')}`; return `<button class="mp-m ${v === FIN.month ? 'on' : ''} ${v === finToday().slice(0, 7) ? 'now' : ''}" data-act="fin-mpm" data-v="${v}">${n.slice(0, 3)}</button>`; }).join('')}</div>
+        <div class="mp-foot"><button class="btn sm" data-act="fin-mpm" data-v="${finToday().slice(0, 7)}">Bieżący miesiąc</button></div></div>` : ''}</div></div>
   <div class="stats" style="margin-bottom:12px"><div class="stat"><b style="font-size:24px;color:var(--red)">${total(net)}</b><span>suma netto — ${FIN_MONTHS[+mm - 1]} ${yy}</span></div>
     <div class="stat"><b style="font-size:24px;color:var(--red)">${total(gross)}</b><span>suma brutto — ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</span></div></div>
   <div class="row" style="gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
@@ -4869,8 +4899,8 @@ async function pgFinance(){
     <label class="l small">Kategoria<select data-change="fin-f" data-k="cat"><option value="">Wszystkie</option>${FIN.cats.map(c => `<option ${F.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <label class="l small">Brutto od (zł)<input type="number" step="0.01" data-change="fin-f" data-k="min" value="${esc(F.min)}" placeholder="np. 100"></label>
     <label class="l small">Brutto do (zł)<input type="number" step="0.01" data-change="fin-f" data-k="max" value="${esc(F.max)}" placeholder="np. 5000"></label></div>` : ''}
-  ${list.length ? `<div class="tw"><table><thead><tr>${['', 'Data', 'Kategoria', 'Sprzedawca', 'Nr faktury', 'Opis', 'Netto', 'Brutto', tab === 'księgowe' ? 'Rozliczenie' : 'Płatność', 'Księgowy', 'KSeF', 'Plik', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><td colspan="6"><b>Razem</b> · ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</td><td class="num" style="white-space:nowrap"><b>${total(net)}</b></td><td class="num" style="white-space:nowrap"><b>${total(gross)}</b></td><td colspan="5"></td></tr></tfoot></table></div>`
+  ${list.length ? `<div class="tw"><table><thead><tr>${['', 'Data', 'Kategoria', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', tab === 'księgowe' ? 'Rozliczenie' : 'Płatność', 'Księgowy', 'KSeF', 'Plik', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="5"><b>Razem</b> · ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</td><td class="num" style="white-space:nowrap"><b>${total(net)}</b></td><td class="num" style="white-space:nowrap"><b>${total(gross)}</b></td><td colspan="5"></td></tr></tfoot></table></div>`
     : `<div class="panel muted" style="text-align:center">Brak kosztów w tym miesiącu — ${tab === 'realne' ? 'koszty realne' : 'koszty do księgowego'}.</div>`}</div></div>`;
 }
 // ---- formularz jednego kosztu ----
@@ -4891,11 +4921,13 @@ function finCostForm(c){
       <label class="l">VAT %<select name="vat_rate">${['', '23', '8', '5', '0'].map(v => `<option value="${v}" ${String(f.vat_rate ?? '') === v ? 'selected' : ''}>${v === '' ? '—' : v + '%'}</option>`).join('')}</select></label>
       <label class="l">Kwota brutto<input name="amount_gross" type="number" step="0.01" value="${esc(f.amount_gross ?? '')}"></label>
       <label class="l">Waluta<select name="currency">${['PLN', 'EUR'].map(v => `<option ${(f.currency || 'PLN') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="l full">Opis<input name="description" value="${esc(f.description || '')}"></label>
+      <label class="l full">Opis${f.items && f.items.length ? ' <span class="small muted" style="font-weight:400">(własny, opcjonalnie — pozycje faktury są poniżej)</span>' : ''}<input name="description" value="${esc(finOwnDesc(f))}"></label>
       <label class="l full">Nr faktury KSeF <span class="small muted" style="font-weight:400">(opcjonalnie — pomaga wykrywać duplikaty)</span><input name="ksef_number" value="${esc(f.ksef_number || '')}"></label>
+      ${f.items && f.items.length ? `<div class="full" data-testid="fin-edit-items"><span class="small" style="font-weight:700">Pozycje faktury (${f.items.length})</span><div style="margin-top:6px">${finItemsTable(f.items, f.currency)}</div></div>` : ''}
       <div class="full row" style="gap:18px">
         <label class="radio"><input type="checkbox" name="paid" ${f.paid ? 'checked' : ''}> ${FIN.tab === 'księgowe' ? 'Koszt rozliczony' : 'Koszt zapłacony'}</label>
         <label class="radio"><input type="checkbox" name="ksef" ${f.ksef ? 'checked' : ''}> Faktura w KSeF</label></div>
+      <label class="l">${FIN.tab === 'księgowe' ? 'Data rozliczenia' : 'Data zapłaty'} <span class="small muted" style="font-weight:400">(gdy zaznaczone jako zapłacone)</span><input type="date" name="paid_date" value="${esc(f.paid_date || '')}"></label>
       <div class="full" style="border-top:1px solid var(--line);padding-top:10px"><span class="small" style="font-weight:700">Dokument (PDF / zdjęcie)</span>
         <div class="row" style="gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap">
           <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">⤒ Wgraj PDF / zdjęcie<input type="file" id="findoc" accept=".pdf,application/pdf,image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
@@ -4904,8 +4936,8 @@ function finCostForm(c){
     </div>`,
     onSubmit: async x => {
       const item = { ...(c || {}), date: x.date, category: (x.category || '').trim(), seller: x.seller.trim(), invoice_number: x.invoice_number.trim(),
-        amount_net: x.amount_net, vat_rate: x.vat_rate, amount_gross: x.amount_gross, currency: x.currency || 'PLN', description: x.description.trim(),
-        ksef_number: x.ksef_number.trim().toUpperCase(), paid: !!x.paid, ksef: !!x.ksef || !!x.ksef_number.trim(), type: x.type || FIN.tab, ...doc };
+        amount_net: x.amount_net, vat_rate: x.vat_rate, amount_gross: x.amount_gross, currency: x.currency || 'PLN', description: x.description.trim() || ((c && c.items && c.items.length) ? finAutoDesc(c) : ''),
+        ksef_number: x.ksef_number.trim().toUpperCase(), paid: !!x.paid, paid_date: x.paid ? (x.paid_date || (c && c.paid_date) || finToday()) : '', ksef: !!x.ksef || !!x.ksef_number.trim(), type: x.type || FIN.tab, ...doc };
       if (!item.date) throw new Error('Wpisz datę.');
       if (item.amount_gross === '' && item.amount_net === '') throw new Error('Wpisz kwotę.');
       if (isNew) { const d = finFindDup(item, FIN.costs);
@@ -5031,7 +5063,7 @@ const SH_URL = 'https://kykwfzjpkhrmsiovxlae.supabase.co';
 const SH_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5a3dmempwa2hybXNpb3Z4bGFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE2OTY1NzMsImV4cCI6MjA5NzI3MjU3M30.tlFy0eMAS5g-XHFeugYGKyAPl-qhlotGyX_DXLCRcpc';
 const SH_H = { 'Content-Type': 'application/json', apikey: SH_KEY, Authorization: 'Bearer ' + SH_KEY };
 const SH_OWN = { transport: 'Transport', obrot: 'DRÓB' };
-const SH = { list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null };
+const SH = { showSup: prefs.get('shSup') === '1', list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null };
 const shWho = () => (Auth.user && Auth.user.display_name) || '';
 const shClean = o => { const c = { ...o }; delete c._id; delete c._at; return c; };
 async function shGet(){
@@ -5127,7 +5159,7 @@ async function pgShared(){
       <td style="font-family:monospace;font-size:11px">${esc(s.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${shMoney(s.amount_net)}</td>
       <td class="num" style="white-space:nowrap"><b>${shMoney(s.amount_gross)} ${s.currency === 'EUR' ? '€' : 'zł'}</b></td>
-      <td><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div>
+      <td><div class="row" style="gap:5px;flex-wrap:wrap;align-items:center">${own(s, 'transport')}${own(s, 'obrot')}${DEL.sup && SH.showSup ? (delSupOf(s) ? `<button class="btn sm" data-act="sh-supplier" data-id="${s._id}" title="Faktury od tego sprzedawcy trafiają do „Dostaw z faktur”. Kliknij, aby przestać." style="padding:3px 9px;font-size:11px;background:var(--green-soft);border-color:var(--green);color:var(--green)">📦 dostawca towaru</button>` : `<button class="btn sm ghost" data-act="sh-supplier" data-id="${s._id}" title="Zdefiniuj jako dostawcę towaru — jego faktury będą trafiać do „Dostaw z faktur”" style="padding:3px 9px;font-size:11px">📦 Dostawca towaru</button>`) : ''}${h ? `<button class="btn sm ghost" data-testid="sh-hint" data-act="sh-owner" data-id="${s._id}" data-o="${h}" style="border-style:dashed;font-size:11px" title="Wcześniej ten sprzedawca był przypisany tak samo">podpowiedź: ${SH_OWN[h]}</button>` : ''}</div>
         ${s.owner && s.owner_by ? `<div class="small muted" style="font-size:10px;margin-top:2px">przypisał(a): ${esc(s.owner_by)}${s.owner_at ? ' · ' + new Date(s.owner_at).toLocaleDateString('pl-PL') : ''}</div>` : ''}</td>
       <td>${!s.owner ? '<span class="muted">—</span>' : `<span class="pill ${s.paid ? 'p-green' : 'p-red'}" data-testid="sh-status">${s.paid ? 'Zapłacona' + (s.paid_date ? ' ' + esc(s.paid_date) : '') : 'Niezapłacona'}</span>`}</td>
       <td class="small muted">${esc(s.uploaded_by || '–')}</td>
@@ -5142,7 +5174,7 @@ async function pgShared(){
       <button class="btn" data-act="sh-mon" data-d="-1" aria-label="Poprzedni miesiąc">‹</button>
       <input type="month" data-testid="sh-month" data-change="sh-month" value="${esc(SH.month)}" style="width:auto;font-weight:700">
       <button class="btn" data-act="sh-mon" data-d="1" aria-label="Następny miesiąc">›</button>
-      <span class="shf-chips">${[['', 'Wszystkie', cnt.all], ['none', 'Nieprzypisane', cnt.none], ['transport', SH_OWN.transport, cnt.transport], ['obrot', SH_OWN.obrot, cnt.obrot]].map(([k, l, n]) => `<button class="chip ${SH.fOwner === k ? 'on' : ''}" data-testid="sh-f-${k || 'all'}" data-act="sh-fo" data-k="${k}">${l} <b>${n}</b></button>`).join('')}</span>
+      <span class="shf-chips">${[['', 'Wszystkie', cnt.all], ['none', 'Nieprzypisane', cnt.none], ['transport', SH_OWN.transport, cnt.transport], ['obrot', SH_OWN.obrot, cnt.obrot]].map(([k, l, n]) => `<button class="chip ${SH.fOwner === k ? 'on' : ''}" data-testid="sh-f-${k || 'all'}" data-act="sh-fo" data-k="${k}">${l} <b>${n}</b></button>`).join('')}<button class="chip ${SH.showSup ? 'on' : ''}" data-testid="sh-sup-toggle" data-act="sh-sup-toggle" aria-pressed="${SH.showSup ? 'true' : 'false'}" title="${SH.showSup ? 'Ukryj' : 'Pokaż'} oznaczanie dostawców towaru" style="padding:6px 10px">📦</button></span>
       <select data-change="sh-paid" style="width:auto"><option value="">Status: wszystkie</option><option value="paid" ${SH.fPaid === 'paid' ? 'selected' : ''}>Zapłacone</option><option value="unpaid" ${SH.fPaid === 'unpaid' ? 'selected' : ''}>Niezapłacone</option></select>
       <input data-input="sh-q" value="${esc(SH.q)}" placeholder="Szukaj: sprzedawca, numer…" style="flex:1;min-width:170px"></div>
     ${rows.length ? `<div class="tw"><table data-testid="sh-table" data-mob="1,0,4"><thead><tr>${['Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', 'Właściciel', 'Status', 'Dodał(a)', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
@@ -5185,23 +5217,37 @@ const SH_ACTS = {
   async 'sh-refresh'(){ DEL.sup = null; await shLoad(); await shSync(); SH.msg = ''; render(); },
   'sh-mon'(el){ let [y, m] = SH.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } SH.month = y + '-' + String(m).padStart(2, '0'); SH.msg = ''; render(); },
   'sh-fo'(el){ SH.fOwner = el.dataset.k; render(); },
+  'sh-sup-toggle'(){ SH.showSup = !SH.showSup; prefs.set('shSup', SH.showSup ? '1' : '0'); S.keepScroll = true; render(); },
   'sh-open'(el){ const id = el.dataset.id; SH.open.has(id) ? SH.open.delete(id) : SH.open.add(id); S.keepScroll = true; render(); }
 };
 // ===================== koniec: Faktury wspólne =====================
+document.addEventListener('click', e => { if (typeof FIN !== 'undefined' && FIN.mpOpen && !e.target.closest('.mp')) { FIN.mpOpen = false; if (/finanse/i.test(location.hash)) { S.keepScroll = true; render(); } } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && typeof FIN !== 'undefined' && FIN.mpOpen) { FIN.mpOpen = false; S.keepScroll = true; render(); } });
 const FIN_ACTS = {
   'fin-new'(){ finCostForm(null); },
   'fin-edit'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (c) finCostForm(c); },
   async 'fin-del'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (!c) return;
     if (!(await confirmBox('Usunąć koszt?', `${c.seller || ''} ${c.invoice_number || ''} — ${fMoney(c.amount_gross, c.currency)}. Tego nie da się cofnąć.`))) return;
     try { await FinStore.del(c.id); FinStore.rmFile(c); FIN.costs = FIN.costs.filter(x => x.id !== c.id); toast('Usunięto.'); render(); } catch(e){ toast(e.message, 'warn'); } },
-  async 'fin-paid'(el){ await finToggle(el.dataset.id, c => ({ paid: !c.paid })); },
+  'fin-paid'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (!c) return;
+    const book = FIN.tab === 'księgowe';
+    modal({ title: c.paid ? (book ? 'Data rozliczenia' : 'Data zapłaty') : (book ? 'Oznacz jako rozliczony' : 'Oznacz jako zapłacony'),
+      body: `<p class="small muted" style="margin:0 0 10px">${esc(c.seller || '')} ${esc(c.invoice_number || '')} — <b>${fMoney(c.amount_gross, c.currency)}</b></p>
+        <label class="l">${book ? 'Data rozliczenia' : 'Data zapłaty'}<input type="date" name="date" value="${esc(c.paid_date || finToday())}"></label>`,
+      submit: c.paid ? 'Zapisz datę' : (book ? 'Oznacz jako rozliczony' : 'Oznacz jako zapłacony'),
+      extra: c.paid ? `<button type="button" class="btn bad" data-act="fin-unpay" data-id="${c.id}" style="margin-right:auto">${book ? 'Cofnij rozliczenie' : 'Cofnij zapłatę'}</button>` : '',
+      onSubmit: async x => { if (!x.date) throw new Error('Wybierz datę.'); closeModal(); await finToggle(c.id, () => ({ paid: true, paid_date: x.date })); } }); },
+  async 'fin-unpay'(el){ closeModal(); await finToggle(el.dataset.id, () => ({ paid: false, paid_date: '' })); },
   async 'fin-ksef'(el){ await finToggle(el.dataset.id, c => ({ ksef: !c.ksef })); },
   async 'fin-acc'(el){ await finToggle(el.dataset.id, c => ({ also_accountant: !c.also_accountant })); },
   async 'fin-only-acc'(el){ if (!confirm('Przenieść ten koszt tylko do kosztów księgowych? Zniknie z kosztów realnych.')) return; await finToggle(el.dataset.id, () => ({ type: 'księgowe', also_accountant: false })); },
   'fin-open'(el){ const id = el.dataset.id; FIN.open.has(id) ? FIN.open.delete(id) : FIN.open.add(id); S.keepScroll = true; render(); },
   'fin-doc'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (c) finPreview(c); },
   'fin-tab'(el){ FIN.tab = el.dataset.k; prefs.set('finTab', FIN.tab); render(); },
-  'fin-mon'(el){ let [y, m] = FIN.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } FIN.month = `${y}-${String(m).padStart(2, '0')}`; render(); },
+  'fin-mp'(){ FIN.mpOpen = !FIN.mpOpen; FIN.mpYear = +FIN.month.slice(0, 4); S.keepScroll = true; render(); },
+  'fin-mpy'(el){ FIN.mpYear += +el.dataset.d; S.keepScroll = true; render(); },
+  'fin-mpm'(el){ FIN.month = el.dataset.v; FIN.mpOpen = false; render(); },
+  'fin-mon'(el){ FIN.mpOpen = false; let [y, m] = FIN.month.split('-').map(Number); m += +el.dataset.d; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } FIN.month = `${y}-${String(m).padStart(2, '0')}`; render(); },
   'fin-filters'(){ FIN.showF = !FIN.showF; render(); },
   'fin-clear'(){ FIN.f = { paid: '', ksef: '', cat: '', q: '', min: '', max: '' }; render(); },
   'fin-bulk'(){ finBulkOpen([{ id: finId(), date: finToday(), category: '', seller: '', invoice_number: '', amount_net: '', vat_rate: '23', amount_gross: '', currency: 'PLN', description: '' }]); },
