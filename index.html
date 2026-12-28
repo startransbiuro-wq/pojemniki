@@ -5295,6 +5295,7 @@ const FIN_ACTS = {
   'fin-edit'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (c) finCostForm(c); },
   async 'fin-del'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (!c) return;
     if (!(await confirmBox('Usunąć koszt?', `${c.seller || ''} ${c.invoice_number || ''} — ${fMoney(c.amount_gross, c.currency)}. Tego nie da się cofnąć.`))) return;
+    if (c.shared_id) { try { await shUpdate(c.shared_id, () => ({ owner: null, owner_by: '', owner_at: '' })); } catch(e){ if (!/nie istnieje/.test(e.message || '')) { toast('Nie udało się odpiąć faktury na liście wspólnej: ' + (e.message || 'błąd') + '. Koszt nie został usunięty.', 'warn'); return; } } }   // faktura wspólna zostaje, wraca jako nieprzypisana
     try { await FinStore.del(c.id); FinStore.rmFile(c); FIN.costs = FIN.costs.filter(x => x.id !== c.id); toast('Usunięto.'); render(); } catch(e){ toast(e.message, 'warn'); } },
   'fin-paid'(el){ const c = FIN.costs.find(x => x.id === el.dataset.id); if (!c) return;
     const book = FIN.tab === 'księgowe';
