@@ -838,6 +838,22 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
   :where(body:has(.shell)) .md footer .btn{flex:1 1 auto;min-height:44px}
   :where(body:has(.shell)) #toast{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}
   .shell:has(.bottombar) ~ #toast,:where(body:has(.shell)) body:has(.bottombar) #toast{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+  /* wyszukiwarki na całą szerokość */
+  :where(body:has(.shell)) .main input[type=search],:where(body:has(.shell)) .main input[placeholder^="Szukaj"],:where(body:has(.shell)) .main input[placeholder^="🔍"]{width:100%!important;max-width:none!important;min-width:0!important;flex:1 1 100%!important}
+  :where(body:has(.shell)) .main .row:has(> input[type=search]),:where(body:has(.shell)) .main .row:has(> input[placeholder^="Szukaj"]),:where(body:has(.shell)) .main .row:has(> input[placeholder^="🔍"]){flex-wrap:wrap!important}
+  /* Kontrahenci — uporządkowany układ na telefonie */
+  :where(body:has(.shell)) .kstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  :where(body:has(.shell)) .kstats .stat{padding:10px 12px}
+  :where(body:has(.shell)) .kstats .stat b{font-size:22px}
+  :where(body:has(.shell)) .kstats .stat > span{font-size:12.5px;line-height:1.35}
+  :where(body:has(.shell)) .kstats .stat:last-child{grid-column:1/-1;display:flex;align-items:center;gap:12px}
+  :where(body:has(.shell)) .kstats .stat:last-child b{flex:none}
+  :where(body:has(.shell)) .krow{flex-direction:column;align-items:stretch!important;gap:8px}
+  :where(body:has(.shell)) .krow > .tabs{width:100%}
+  :where(body:has(.shell)) .krow > .tabs > button{flex:1 1 0;padding:7px 4px;font-size:13px}
+  :where(body:has(.shell)) .krow > .row{width:100%;gap:8px!important}
+  :where(body:has(.shell)) .krow > .row > .btn{width:100%}
+  :where(body:has(.shell)) .head > .btn.pri{width:100%}
   /* dolny pasek z najważniejszymi zakładkami */
   .mtab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-top:1px solid var(--line);padding:4px 4px env(safe-area-inset-bottom,0px)}
   .mtab a,.mtab button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;position:relative;border-radius:10px}
@@ -865,7 +881,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28c';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2766,7 +2782,7 @@ async function pgContractors(){
   const who = (n, one, few, many) => `${n} ${n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? few : many}`;
   const W = (txt, col) => `<b style="font-size:inherit;display:inline;color:var(--${col})">${txt}</b>`;
   const tile = (v, col, label, sub, bg) => `<div class="stat"${bg ? ' style="background:var(--panel2)"' : ''}><b style="color:${v ? `var(--${col})` : 'inherit'}">${v}</b><span>${label}<br><span class="small">${sub}</span></span></div>`;
-  const summary = `<div class="stats" style="margin-bottom:18px">
+  const summary = `<div class="stats kstats" style="margin-bottom:18px">
     ${tile(rOwe.sum, 'red', `Odbiorcy ${W('wiszą nam', 'red')}`, who(rOwe.n, 'odbiorca', 'odbiorców', 'odbiorców'))}
     ${tile(weOweS.sum, 'green', `${W('Wisimy', 'green')} dostawcom`, who(weOweS.n, 'dostawca', 'dostawców', 'dostawców'))}
     ${tile(sOwe.sum, 'red', `Dostawcy ${W('wiszą nam', 'red')}`, who(sOwe.n, 'dostawca', 'dostawców', 'dostawców'))}
@@ -2777,7 +2793,7 @@ async function pgContractors(){
   return `<div class="head"><div><h1>Kontrahenci</h1><p class="sub">Odbiorcy i dostawcy z rejestrem pojemników</p></div>${can('kontrahenci_edit') ? '<button class="btn pri" data-act="c-new">Dodaj kontrahenta</button>' : ''}</div>
   ${palViewBar()}
   ${d.contractors.length ? summary : ''}
-  <div class="row" style="margin-bottom:14px;justify-content:space-between">
+  <div class="row krow" style="margin-bottom:14px;justify-content:space-between">
     <div class="tabs">${[['odbiorca', 'Odbiorcy'], ['dostawca', 'Dostawcy'], ['all', 'Wszyscy']].map(([k, l]) => `<button data-act="ktab" data-v="${k}" class="${S.ktab === k ? 'on' : ''}">${l} (${cnt(k)})</button>`).join('')}</div>
     <div class="row" style="gap:8px">
       <button class="btn ${S.kconf ? 'pri' : ''}" data-act="kconf" title="Nigdy niepotwierdzone, starsze niż ${CONF_DAYS} dni albo niezgodne">Do potwierdzenia salda (${toConfirm})</button>
