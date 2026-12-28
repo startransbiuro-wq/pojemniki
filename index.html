@@ -270,6 +270,46 @@ html:has(.cl),body:has(.cl){background:#F2F2F7!important}
 .omx th a:hover{color:var(--crate);border-color:var(--crate)}
 .omx .ostick{position:sticky;left:0;z-index:1;background:var(--panel);box-shadow:1px 0 0 var(--line)}
 .omx thead .ostick,.omx tfoot .ostick{background:var(--panel2)}
+/* ── Zamówienia na telefonie: kompaktowy nagłówek, pionowe nazwy klientów, niskie wiersze (r314) ── */
+.omob{display:none}
+@media (max-width:600px){
+  .ohead{display:block;margin-bottom:6px}.ohead h1{font-size:19px;margin:0}.ohead .sub{margin:0 0 6px;font-size:12px}
+  .ohbtns{flex-wrap:nowrap!important;justify-content:flex-start!important;gap:6px!important}
+  .ohbtns .btn{padding:7px 11px;font-size:14px}.ohbtns .olbl{display:none}.ohbtns .omob{display:inline}
+  .ohbtns .tglb small{display:none}
+  .ohbtns .ofab{position:fixed;right:14px;bottom:18px;width:52px;height:52px;padding:0;border-radius:50%;font-size:28px;line-height:1;z-index:60;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+  .odays{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;gap:6px;margin-bottom:6px}
+  .odays::-webkit-scrollbar{display:none}.odays .chip{flex:none;font-size:13px;padding:6px 11px}
+  .ortlab{display:none}
+  .omx{max-height:calc(100dvh - 120px)}
+  .omx th,.omx td{padding:3px 3px;font-size:13px}
+  .omx td.ostick{min-width:92px;max-width:104px;font-size:12px;padding:4px 4px 4px 6px;line-height:1.2}
+  .omx td.ostick b{display:block;font-size:12px;font-weight:600}
+  .omx td.ostick .small{font-size:10.5px}
+  .omx .ofitb{padding:0 3px;margin-left:2px;font-size:10px;line-height:1.3;vertical-align:baseline}
+  .omx th.ostick{min-width:92px;max-width:104px;font-size:11px;padding:3px 6px}
+  .omx th.ocl-h{min-width:36px;max-width:36px;width:36px;height:100px;padding:4px 1px 5px;vertical-align:bottom}
+  .omx th.ocl-h.ocl-pr{min-width:44px;max-width:44px;width:44px}
+  .omx .ocl-w{width:auto;max-width:none;height:92px;display:flex;flex-direction:row-reverse;justify-content:center;gap:2px;overflow:hidden}
+  .omx .ocl-w a{display:block!important;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap!important;-webkit-line-clamp:unset!important;height:92px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:600;line-height:1.1}
+  .omx .ocl-city{writing-mode:vertical-rl;transform:rotate(180deg);height:92px;margin:0;font-size:9px;white-space:nowrap}
+  .omx td.ocell{min-width:34px}
+  .omx tr.ocat td.ostick{font-size:11px;padding:2px 6px}
+  .omx tfoot td{padding:4px 2px}
+  .ord-wrap{padding-bottom:84px}
+  .omhide{display:none}
+  body:has(.omx) .main,body:has(.omx) #app{padding-bottom:90px}
+}
+/* panel zmiany ilości (telefon) */
+#osheet{position:fixed;left:0;right:0;bottom:0;z-index:3000;background:var(--panel);border-radius:18px 18px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.28);padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+#osheet .osn{font-size:12px;color:var(--muted)}#osheet .osp{font-size:17px;font-weight:700;margin:1px 0 4px}
+#osheet .osst{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0}
+#osheet .osst button{width:54px;height:54px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);font-size:26px;line-height:1;color:inherit}
+#osheet input{width:110px;text-align:center;font-size:32px;font-weight:700;border:0;border-bottom:2px solid var(--crate);background:transparent;padding:2px 0;color:inherit}
+#osheet .osq{display:flex;gap:6px;justify-content:center;margin:0 0 12px;flex-wrap:wrap}
+#osheet .osq button{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);font-size:13px;color:inherit}
+#osheet .osb{display:flex;gap:8px}#osheet .osb .btn{flex:1;justify-content:center;padding:12px 0;font-size:15px}
+#osheet-bg{position:fixed;inset:0;z-index:2999;background:rgba(0,0,0,.35)}
 .omx tr.ocat td{background:var(--panel2);font-weight:700;padding-top:8px;padding-bottom:8px}
 .omx .osumc{background:var(--crate-soft)}
 .omx tfoot .osumc{background:var(--crate-soft)}
@@ -3808,6 +3848,30 @@ function paintCell(td){
   const f = $(`.omx td[data-fo="${o.id}"]`); if (f) f.textContent = kgTxt(orderTotals(o.items)) || '—';
   const dt = $('#odaytot'); if (dt) { const ids = [...document.querySelectorAll('.omx td[data-fo]')].map(x => x.dataset.fo); dt.textContent = kgTxt(orderTotals((S.data.orders || []).filter(x => ids.includes(x.id)).flatMap(x => x.items || []))); }
 }
+function orderSheetClose(){ ['osheet', 'osheet-bg'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); }); touching = false; }
+function orderSheet(td, p, o){
+  orderSheetClose(); touching = true;
+  const c = (S.data.contractors || []).find(x => x.id === o.contractor_id);
+  const mine = (o.items || []).filter(x => x.product_id === p.id), t = mine.find(x => (x.unit || defUnit(p)) === defUnit(p)) || mine[0];
+  const cur = t ? effQty(t) : 0, unit = uTxt(defUnit(p));
+  const bg = document.createElement('div'); bg.id = 'osheet-bg';
+  const sh = document.createElement('div'); sh.id = 'osheet'; sh.setAttribute('role', 'dialog');
+  sh.innerHTML = `<div class="osn">${esc(c ? c.name : 'Klient')} · ${esc(dayLabel(S.odate, true))}</div><div class="osp">${esc(p.name)}</div>
+    <div class="osst"><button type="button" data-os="-1" aria-label="Mniej">−</button><div style="text-align:center"><input id="osval" type="text" inputmode="decimal" autocomplete="off" value="${cur ? String(cur).replace('.', ',') : ''}" placeholder="0"><div class="osn">${esc(unit)}</div></div><button type="button" data-os="1" aria-label="Więcej">+</button></div>
+    <div class="osq"><button type="button" data-os="5">+5</button><button type="button" data-os="10">+10</button><button type="button" data-os="zero">Wyzeruj</button></div>
+    <div class="osb"><button type="button" class="btn" data-os="cancel">Anuluj</button><button type="button" class="btn pri" data-os="save">Zapisz</button></div>`;
+  document.body.append(bg, sh);
+  const inp = sh.querySelector('#osval'), num = () => { const v = fnum(inp.value); return isNaN(v) ? 0 : v; };
+  const set = v => { v = Math.max(0, Math.round(v * 100) / 100); inp.value = v ? String(v).replace('.', ',') : '0'; };
+  const close = () => orderSheetClose();
+  bg.onclick = close;
+  sh.onclick = e => { const b = e.target.closest('[data-os]'); if (!b) return; const k = b.dataset.os;
+    if (k === 'cancel') return close();
+    if (k === 'zero') return set(0);
+    if (k === 'save') { try { const items = cellItems(o.id, p.id, inp.value); if (items) applyItems(o.id, items, true); } catch(e2){ toast(e2.message, 'warn'); return; } close(); paintCell(td); SAVEQ.then(() => { if (!CELL) render(); }); return; }
+    set(num() + (+k)); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') sh.querySelector('[data-os="save"]').click(); });
+}
 function cellStart(td){
   if (!td) return;
   if (STOCK_F[td.dataset.o]) {
@@ -3817,6 +3881,7 @@ function cellStart(td){
     const i = td.querySelector('input'); i.focus({ preventScroll: true }); i.select(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); touching = true; return;
   }
   const p = prodById(td.dataset.p), o = (S.data.orders || []).find(x => x.id === td.dataset.o); if (!p || !o) return;
+  if (window.matchMedia && window.matchMedia('(max-width:600px)').matches) { orderSheet(td, p, o); return; }   // telefon: duży panel zamiast edycji w komórce
   const mine = (o.items || []).filter(x => x.product_id === p.id);
   const t = mine.find(x => (x.unit || defUnit(p)) === defUnit(p)) || mine[0];
   const cur = t ? effQty(t) : 0, val = cur ? String(cur).replace('.', ',') : '';
@@ -4246,12 +4311,12 @@ async function pgOrders(){
         <th class="num osumc or1">Zamówiono razem</th><th class="num or5">Przewid. stan magazynu</th><th class="num or3">Ile mamy</th><th class="num or4">Dostawy</th><th class="num or7">Rozbiór</th><th class="num or6">Różnica</th><th class="num or2">Waga ok.</th></tr></thead>
       <tbody>${body1}${notes}</tbody>
       <tfoot><tr><td class="ostick">Waga ok.</td>${orders.map(({ o }) => `<td class="num" data-fo="${o.id}">${kgTxt(orderTotals(o.items)) || '—'}</td>`).join('')}<td class="num osumc or1"></td><td class="num or5"></td><td class="num or3"></td><td class="num or4"></td><td class="num or7"></td><td class="num or6"></td><td class="num or2" id="odaytot">${kgTxt(dayTot)}</td></tr></tfoot></table></div>
-      <p class="small muted" style="margin-top:8px">${orders.length} ${plPL(orders.length, 'zamówienie', 'zamówienia', 'zamówień')} · ${rows.length} ${plPL(rows.length, 'produkt', 'produkty', 'produktów')} · kliknij komórkę, aby zmienić ilość (zmiana przez firmę — oryginał zamówienia zostaje przekreślony; wpisanie ilości z zamówienia przywraca oryginał) · kliknij nazwę klienta, aby zmienić całe zamówienie${dayTot.noKg ? ' · * bez produktów bez wpisanej wagi sztuki' : ''}</p>`;
+      <p class="small muted" style="margin-top:8px">${orders.length} ${plPL(orders.length, 'zamówienie', 'zamówienia', 'zamówień')} · ${rows.length} ${plPL(rows.length, 'produkt', 'produkty', 'produktów')} · <span class="omhide">kliknij komórkę, aby zmienić ilość (zmiana przez firmę — oryginał zamówienia zostaje przekreślony; wpisanie ilości z zamówienia przywraca oryginał) · kliknij nazwę klienta, aby zmienić całe zamówienie${dayTot.noKg ? ' · * bez produktów bez wpisanej wagi sztuki' : ''}</p>`;
   }
-  return `<div class="head"><div><h1>Zamówienia</h1><p class="sub">Na ${esc(dayLabel(date, true))}${rName ? ` · ${esc(rName)}` : ''}</p></div><div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><a class="btn" href="#/stale" title="Zamówienia, które same dodają się w wybrane dni">🔁 Stałe zamówienia</a>${dayAll.length ? `<button class="btn" id="oundo" data-act="ord-undo" title="Cofnij ostatnią zmianę w tabeli (Ctrl+Z)"${UNDO.length ? '' : ' hidden'}>↶ Cofnij${UNDO.length > 1 ? ` (${UNDO.length})` : ''}</button><button class="btn tglb" role="switch" aria-checked="${S.oall ? 'true' : 'false'}" data-act="ord-all" title="Pokaż też produkty, których nikt nie zamówił — można je dopisać klientowi">Cały asortyment <span class="tgl${S.oall ? ' on' : ''}"><i></i></span><small class="muted">${S.oall ? 'wł.' : 'wył.'}</small></button><button class="btn" data-act="ord-print">🖨 Drukuj / PDF</button>` : ''}<button class="btn pri" data-act="ord-new">+ Nowe zamówienie</button></div></div>
+  return `<div class="head ohead"><div><h1>Zamówienia</h1><p class="sub">Na ${esc(dayLabel(date, true))}${rName ? ` · ${esc(rName)}` : ''}</p></div><div class="row ohbtns" style="gap:8px;flex-wrap:wrap;justify-content:flex-end"><a class="btn" href="#/stale" title="Zamówienia, które same dodają się w wybrane dni">🔁<span class="olbl"> Stałe zamówienia</span></a>${dayAll.length ? `<button class="btn" id="oundo" data-act="ord-undo" title="Cofnij ostatnią zmianę w tabeli (Ctrl+Z)"${UNDO.length ? '' : ' hidden'}>↶<span class="olbl"> Cofnij${UNDO.length > 1 ? ` (${UNDO.length})` : ''}</span></button><button class="btn tglb" role="switch" aria-checked="${S.oall ? 'true' : 'false'}" data-act="ord-all" title="Pokaż też produkty, których nikt nie zamówił — można je dopisać klientowi"><span class="olbl">Cały asortyment</span><span class="omob" aria-label="Cały asortyment">👁</span> <span class="tgl${S.oall ? ' on' : ''}"><i></i></span><small class="muted olbl">${S.oall ? 'wł.' : 'wył.'}</small></button><button class="btn" data-act="ord-print">🖨<span class="olbl"> Drukuj / PDF</span></button>` : ''}<button class="btn pri ofab" data-act="ord-new" aria-label="Nowe zamówienie">+<span class="olbl"> Nowe zamówienie</span></button></div></div>
   <div class="odays">${dates.map(s => `<button class="chip ${s === date ? 'on' : ''}" data-act="odate" data-v="${s}">${esc(dayLabel(s))}</button>`).join('')}
     <label class="chip" style="position:relative">📅 Inny dzień<input type="date" data-change="odate" value="${date}" class="chipdate"></label></div>
-  ${dayAll.length && (rlist.length || noRoute) ? `<div class="olab" style="margin-top:2px">Trasa</div><div class="odays">
+  ${dayAll.length && (rlist.length || noRoute) ? `<div class="olab ortlab" style="margin-top:2px">Trasa</div><div class="odays ortdays">
     <button class="chip sm ${!R ? 'on' : ''}" data-act="oroute" data-v="">Całość <span style="opacity:.7">${dayAll.length}</span></button>
     ${rlist.map(({ r, n }) => `<button class="chip sm ${R === r.id ? 'on' : ''}" data-act="oroute" data-v="${r.id}">${esc(r.name)} <span style="opacity:.7">${n}</span></button>`).join('')}
     ${noRoute && rlist.length ? `<button class="chip sm ${R === '_none' ? 'on' : ''}" data-act="oroute" data-v="_none">Bez trasy <span style="opacity:.7">${noRoute}</span></button>` : ''}</div>` : ''}
