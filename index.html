@@ -272,6 +272,8 @@ html:has(.cl),body:has(.cl){background:#F2F2F7!important}
 .omx thead .ostick,.omx tfoot .ostick{background:var(--panel2)}
 /* ── Zamówienia na telefonie: kompaktowy nagłówek, pionowe nazwy klientów, niskie wiersze (r314) ── */
 .omob{display:none}
+.own-ltr{display:none;font-size:10px;font-weight:700;line-height:1;padding:2px 5px;border-radius:5px;vertical-align:middle;margin-left:3px;background:rgba(24,95,165,.15);color:#185FA5}
+.own-ltr.obrot{background:rgba(184,115,10,.18);color:#B8730A}
 .ofoldbar{display:none}
 @media (max-width:600px){
   .ohead{display:block;margin-bottom:6px}.ohead h1{font-size:19px;margin:0}.ohead .sub{margin:0 0 6px;font-size:12px}
@@ -838,6 +840,8 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
   .mc-side{flex:none;text-align:right;font-weight:700;white-space:nowrap;max-width:48%;overflow:hidden;text-overflow:ellipsis}
   .mc-sub{margin-top:3px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
   .mc-sub:empty{display:none}
+  .mc-sub [data-act="sh-open"]{display:none}
+  .own-ltr{display:inline-block!important}
   .mc-tg{flex:none;border:0;background:var(--panel2);color:var(--muted);width:30px;height:30px;border-radius:50%;margin:-3px -4px 0 0;font-size:15px;line-height:30px;text-align:center;cursor:pointer;transition:transform .15s}
   .mc-card.open .mc-tg{transform:rotate(180deg)}
   .mc-more{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);flex-direction:column;gap:8px}
@@ -5298,7 +5302,7 @@ async function pgShared(){
   const body = rows.map(s => { const h = !s.owner ? hint(s) : null;
     return `<tr data-testid="sh-row" data-owner="${s.owner || ''}" data-struck="${s.struck ? 1 : ''}" data-rowopen="sh" data-id="${s._id}" style="cursor:pointer${!s.owner ? ';background:rgba(224,160,48,.10)' : ''}${s.struck ? ';opacity:.5;text-decoration:line-through' : ''}">
       <td style="white-space:nowrap"><button class="btn sm ghost" data-testid="sh-expand" data-act="sh-open" data-id="${s._id}" title="${SH.open.has(s._id) ? 'Zwiń' : 'Pokaż pozycje faktury'}" style="padding:2px 6px">${SH.open.has(s._id) ? '▴' : '▾'}</button> ${esc(s.date || '–')}</td>
-      <td>${esc(s.seller || '–')}${s.ksef_number ? ' <span class="pill p-blue" style="font-size:10px">KSeF</span>' : ''}</td>
+      <td>${esc(s.seller || '–')}${s.ksef_number ? ' <span class="pill p-blue" style="font-size:10px">KSeF</span>' : ''}${s.owner ? ` <span class="own-ltr ${s.owner}" title="${esc(SH_OWN[s.owner] || '')}">${s.owner === 'transport' ? 'T' : 'D'}</span>` : ''}</td>
       <td style="font-family:monospace;font-size:11px">${esc(s.invoice_number || '–')}</td>
       <td class="num" style="white-space:nowrap">${shMoney(s.amount_net)}</td>
       <td class="num" style="white-space:nowrap"><b>${shMoney(s.amount_gross)} ${s.currency === 'EUR' ? '€' : 'zł'}</b></td>
@@ -7549,7 +7553,8 @@ const MT_ACTS = {
 for (const k of Object.keys(MT_ACTS)) ACT_PERM[k] = 'uzytkownicy';
 ACT_PERM['pk-eq'] = ACT_PERM['pk-save'] = 'uzytkownicy';   // składanie zamówień — na razie tylko administrator
 Object.assign(A, MT_ACTS);
-A['mc-tg'] = el => { const c = el.closest('.mc-card'); if (!c) return; c.classList.toggle('open'); const k = el.dataset.key; if (k) { c.classList.contains('open') ? MC_OPEN.add(k) : MC_OPEN.delete(k); } };
+A['mc-tg'] = el => { const c = el.closest('.mc-card'); if (!c) return; c.classList.toggle('open'); const k = el.dataset.key; if (k) { c.classList.contains('open') ? MC_OPEN.add(k) : MC_OPEN.delete(k); }
+  if (c.dataset.rowopen === 'sh' && c.dataset.id) { const was = SH.open.has(c.dataset.id), now = c.classList.contains('open'); if (was !== now) { now ? SH.open.add(c.dataset.id) : SH.open.delete(c.dataset.id); S.keepScroll = true; render(); } } };   // faktury wspólne: jedna strzałka = szczegóły + pozycje
 Object.assign(A, {
   'ph-load'(){ return phLoad(); },
   async 'ph-del'(el){
