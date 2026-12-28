@@ -865,7 +865,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -7249,10 +7249,23 @@ Object.assign(A, {
   async 'ph-del'(el){
     const m = el.dataset.m, n = +el.dataset.n;
     if (!(await confirmBox(`Usunąć zdjęcia — ${phMonth(m)}?`, `Zostanie trwale usuniętych ${n.toLocaleString('pl-PL')} ${plPL(n, 'zdjęcie', 'zdjęcia', 'zdjęć')} z kursów z tego miesiąca. Tego nie da się cofnąć. Kursy i salda pojemników zostają bez zmian.`, 'Usuń zdjęcia'))) return;
-    PH.busy = true; render();
-    try { const k = await db.rpc('photo_delete_month', { p_month: m }); toast(`Usunięto ${(+k).toLocaleString('pl-PL')} ${plPL(+k, 'zdjęcie', 'zdjęcia', 'zdjęć')} (${phMonth(m)}).`); }
-    catch(e){ toast(e.message, 'warn'); }
-    PH.busy = false; await phLoad();
+    PH.busy = true; PH.err = ''; render();
+    let done = 0;
+    try {
+      // porcjami — jedno duże usuwanie przekracza limit czasu zapytania w Supabase
+      for (let i = 0; i < 200; i++) {
+        const k = +(await db.rpc('photo_delete_month', { p_month: m, p_limit: 60 })) || 0;
+        done += k; if (!k) break;
+        const b = document.querySelector(`[data-act="ph-del"][data-m="${m}"]`); if (b) b.textContent = `Usuwam… ${done.toLocaleString('pl-PL')} / ${n.toLocaleString('pl-PL')}`;
+      }
+      toast(`Usunięto ${done.toLocaleString('pl-PL')} ${plPL(done, 'zdjęcie', 'zdjęcia', 'zdjęć')} (${phMonth(m)}).`);
+    } catch(e){
+      PH.err = /p_limit|does not exist|nie istnieje|schema cache/i.test(e.message) ? 'Uruchom jeszcze raz w Supabase → SQL Editor nowy plik migracja-zdjecia-usuwanie.sql (usuwanie porcjami) i spróbuj ponownie.'
+        : /timeout|canceling statement/i.test(e.message) ? 'Baza nie zdążyła usunąć zdjęć w limicie czasu. Uruchom nowy plik migracja-zdjecia-usuwanie.sql i spróbuj ponownie.'
+        : 'Nie udało się usunąć zdjęć: ' + e.message;
+      if (done) PH.err += ` (zdążyło się usunąć ${done.toLocaleString('pl-PL')}).`;
+    }
+    PH.busy = false; const err = PH.err; await phLoad(); PH.err = err; render();
   }
 });
 ACT_PERM['ph-load'] = ACT_PERM['ph-del'] = 'uzytkownicy';
