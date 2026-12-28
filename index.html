@@ -791,7 +791,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 /* ===================== WERSJA NA TELEFON (tylko ekrany do 760 px — komputer bez zmian) ===================== */
 .mtab{display:none}
 @media (max-width:760px){
-  .main{padding:14px 12px calc(86px + env(safe-area-inset-bottom,0px))}
+  .main{padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(24px + env(safe-area-inset-bottom,0px))}
   :where(body:has(.shell)) h1,html.gl :where(body:has(.shell)) h1{font-size:24px}
   :where(body:has(.shell)) .fx h1{font-size:22px}
   :where(body:has(.shell)) .head{gap:10px;margin-bottom:14px;align-items:stretch}
@@ -837,7 +837,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
   :where(body:has(.shell)) .md .bd,html.gl :where(body:has(.shell)) #modal .md .bd{padding:14px 16px}
   :where(body:has(.shell)) .md footer,html.gl :where(body:has(.shell)) #modal .md footer{position:sticky;bottom:0;background:var(--panel);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
   :where(body:has(.shell)) .md footer .btn{flex:1 1 auto;min-height:44px}
-  :where(body:has(.shell)) #toast{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  :where(body:has(.shell)) #toast{left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}
   .shell:has(.bottombar) ~ #toast,:where(body:has(.shell)) body:has(.bottombar) #toast{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
   /* wyszukiwarki na całą szerokość */
   :where(body:has(.shell)) .main input[type=search],:where(body:has(.shell)) .main input[placeholder^="Szukaj"],:where(body:has(.shell)) .main input[placeholder^="🔍"]{width:100%!important;max-width:none!important;min-width:0!important;flex:1 1 100%!important}
@@ -867,6 +867,15 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
   :where(body:has(.shell)) .shf-chips::-webkit-scrollbar{display:none}
   :where(body:has(.shell)) .shf-chips > .chip{flex:none}
   :where(body:has(.shell)) .shf > select,:where(body:has(.shell)) .shf > input:not([type=month]){grid-column:1/-1;width:100%!important;min-height:44px}
+  /* bez górnego paska z logo i bez dolnego menu — więcej miejsca; menu ☰ jako mały przycisk w prawym górnym rogu */
+  .top,html.gl .top{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;left:auto;width:auto;padding:0;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;z-index:30;gap:0}
+  .top img{display:none!important}
+  .top button{width:40px;height:40px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.12);font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+  .top > span{position:absolute;top:-4px;left:-6px;pointer-events:none}
+  .top > span:empty{display:none}
+  .mtab,.shell .mtab{display:none!important}
+  :where(body:has(.shell)) .main h1{padding-right:46px}
+  :where(body:has(.shell)) .main > :first-child:not(.head):not(.fx):not(.mtp){margin-right:48px}
   /* dolny pasek z najważniejszymi zakładkami */
   .mtab{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:35;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-top:1px solid var(--line);padding:4px 4px env(safe-area-inset-bottom,0px)}
   .mtab a,.mtab button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 2px 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:10.5px;font-weight:600;text-decoration:none;cursor:pointer;position:relative;border-radius:10px}
@@ -894,7 +903,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28e';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-28f';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
