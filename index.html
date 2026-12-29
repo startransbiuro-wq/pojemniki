@@ -970,7 +970,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-28j';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-29a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -1137,6 +1137,11 @@ let DB_DIRTY = false;   // po każdym zapisie następne odświeżenie pobiera zm
 // a zmiany z bazy dociągają się w tle i — tylko jeśli coś się zmieniło — ekran odświeża się sam.
 // Wyjątek: tuż po własnym zapisie czekamy na świeże dane, żeby zapisany wpis był od razu widoczny.
 let OWN_WRITE_AT = 0, NAV_FAST = false, BG_SYNC = null;
+// Zapisy w toku (wpisane w komórkę, jeszcze nie potwierdzone przez bazę): odświeżenie w tle nie może ich nadpisać starą wersją z bazy.
+const PENDING_W = new Map(), PENDING_ROWS = new Map();
+const pendKey = (t, r) => t === 'day_stock' ? 'day_stock:' + r.delivery_date + '|' + r.product_id : t + ':' + r.id;
+function pendInc(k, row){ PENDING_W.set(k, (PENDING_W.get(k) || 0) + 1); if (row !== undefined) PENDING_ROWS.set(k, row); }
+function pendDec(k){ const n = (PENDING_W.get(k) || 1) - 1; if (n > 0) PENDING_W.set(k, n); else { PENDING_W.delete(k); PENDING_ROWS.delete(k); } }
 function bgSync(){
   if (BG_SYNC || db.kind !== 'supabase' || !SYNC.data) return;
   const before = SYNC.data;
@@ -1671,6 +1676,7 @@ const api = {
           const rows = ch[t] || []; if (!rows.length) continue;
           const m = Y.maps[t];
           for (const r of rows) {
+            if (PENDING_W.size && PENDING_W.has(pendKey(t, r))) continue;   // lokalny zapis w toku — nie cofaj wpisu
             if (t === 'employees') { const old = m.get(r.id); if (old && old.link_token) r.link_token = old.link_token; if (old && old.extra_tokens) r.extra_tokens = old.extra_tokens; empChanged = true; r.office_driver = !!r.office_driver; r.second_position = r.second_position || null; }
             m.set(r.id, r);
           }
@@ -1679,7 +1685,13 @@ const api = {
         const anyChange = SYNC_TABLES.some(t => (ch[t] || []).length) || (ch.deleted || []).length;
         if (empChanged && can('linki')) await api._links(Y.maps.employees);
         Y.since = ch.now; Y.at = Date.now();
-        if (anyChange || wasDirty) Y.data = Object.fromEntries(SYNC_TABLES.map(t => [t, [...Y.maps[t].values()]]));   // bez zmian — te same dane (bez przebudowy co 20 s)
+        if (anyChange || wasDirty) {   // bez zmian — te same dane (bez przebudowy co 20 s)
+          Y.data = Object.fromEntries(SYNC_TABLES.map(t => [t, [...Y.maps[t].values()]]));
+          // wpisy „Ile mamy / Dostawy / Rozbiór” w toku zapisu: dodane (jeszcze bez id z bazy) zostają, wyczyszczone nie wracają
+          for (const [k, row] of PENDING_ROWS) { if (!k.startsWith('day_stock:')) continue; const [dd, pp] = k.slice(10).split('|');
+            Y.data.day_stock = Y.data.day_stock.filter(x => !(x.delivery_date === dd && x.product_id === pp) || x === row);
+            if (row && !Y.data.day_stock.includes(row)) Y.data.day_stock.push(row); }
+        }
         if (anyChange) SyncCache.saveSoon();
         return Y.data;
       } catch(e){ console.warn('staff_sync niedostępne — pełne pobieranie', e); Y.inc = false; }
@@ -3836,7 +3848,7 @@ function applyBatch(changes, undoable, stock){
     const before = JSON.parse(JSON.stringify(o.items || []));
     list.push({ oid, items: before });
     o.items = items;
-    SAVEQ = SAVEQ.then(() => db.update('orders', oid, { items })).catch(e => { toast('Nie zapisano zmiany: ' + e.message, 'warn'); o.items = before; DB_DIRTY = true; });
+    pendInc('orders:' + oid); SAVEQ = SAVEQ.then(() => db.update('orders', oid, { items })).catch(e => { toast('Nie zapisano zmiany: ' + e.message, 'warn'); o.items = before; DB_DIRTY = true; }).finally(() => pendDec('orders:' + oid));
   }
   if (undoable && (list.length || stock)) { UNDO.push({ list, stock }); if (UNDO.length > 100) UNDO.shift(); }
   undoUi();
@@ -4031,13 +4043,14 @@ function setStock(date, pid, v, field){
   const p = prodById(pid); const row = stockOf(date, pid), before = { field, val: row && hasNum(row[field]) ? +row[field] : null };
   const me = Auth.user ? Auth.user.display_name : null;
   S.data.day_stock = S.data.day_stock || [];
+  const pk = 'day_stock:' + date + '|' + pid;
   if (row) {
     row[field] = v;
-    if (!STOCK_KEYS.some(k => hasNum(row[k]))) { S.data.day_stock = S.data.day_stock.filter(x => x !== row); SAVEQ = SAVEQ.then(() => stockDel(date, pid, row)).catch(stockErr); }
-    else SAVEQ = SAVEQ.then(() => stockPut(date, pid, row, field, v, p, me)).catch(stockErr);
+    if (!STOCK_KEYS.some(k => hasNum(row[k]))) { S.data.day_stock = S.data.day_stock.filter(x => x !== row); pendInc(pk, null); SAVEQ = SAVEQ.then(() => stockDel(date, pid, row)).catch(stockErr).finally(() => pendDec(pk)); }
+    else { pendInc(pk, row); SAVEQ = SAVEQ.then(() => stockPut(date, pid, row, field, v, p, me)).catch(stockErr).finally(() => pendDec(pk)); }
   } else if (v != null) {
     const r = { id: 'tmp' + Math.random(), delivery_date: date, product_id: pid, qty: null, delivery: null, unit: defUnit(p) }; r[field] = v; S.data.day_stock.push(r);
-    SAVEQ = SAVEQ.then(() => stockPut(date, pid, r, field, v, p, me)).catch(stockErr);
+    pendInc(pk, r); SAVEQ = SAVEQ.then(() => stockPut(date, pid, r, field, v, p, me)).catch(stockErr).finally(() => pendDec(pk));
   }
   return before;
 }
@@ -4048,14 +4061,19 @@ async function stockPut(date, pid, row, field, v, p, me){
   if (db.kind === 'supabase') {
     const { data, error } = await db.client.from('day_stock').upsert(rec, { onConflict: 'delivery_date,product_id' }).select().single();
     if (error) throw new Error(error.message);
-    if (data && data.id) row.id = data.id;
+    OWN_WRITE_AT = Date.now();
+    if (data && data.id) {   // potwierdzona wersja z bazy — od razu do pamięci synchronizacji
+      const keep = row[field]; Object.assign(row, data); row[field] = keep;
+      if (SYNC.maps && SYNC.maps.day_stock) { for (const [id, x] of SYNC.maps.day_stock) if (x !== row && x.delivery_date === date && x.product_id === pid) SYNC.maps.day_stock.delete(id); SYNC.maps.day_stock.set(row.id, row); }
+    }
     return;
   }
   const ex = (await db.list('day_stock', { eq: { delivery_date: date, product_id: pid } }))[0];
   if (ex) { await db.update('day_stock', ex.id, rec); row.id = ex.id; } else { const x = await db.insert('day_stock', { qty: null, delivery: null, ...rec }); if (x && x.id) row.id = x.id; }
 }
 async function stockDel(date, pid, row){
-  if (db.kind === 'supabase') { const { error } = await db.client.from('day_stock').delete().eq('delivery_date', date).eq('product_id', pid); if (error) throw new Error(error.message); return; }
+  if (db.kind === 'supabase') { const { error } = await db.client.from('day_stock').delete().eq('delivery_date', date).eq('product_id', pid); if (error) throw new Error(error.message);
+    OWN_WRITE_AT = Date.now(); if (SYNC.maps && SYNC.maps.day_stock) for (const [id, x] of SYNC.maps.day_stock) if (x.delivery_date === date && x.product_id === pid) SYNC.maps.day_stock.delete(id); return; }
   for (const x of await db.list('day_stock', { eq: { delivery_date: date, product_id: pid } })) await db.remove('day_stock', x.id);
 }
 function stockErr(e){ toast(/day_stock|delivery|qty|cutting/.test(e.message || '') ? 'Baza nie zna jeszcze kolumn „Ile mamy” / „Dostawy” / „Rozbiór”. Uruchom plik supabase/migracja-opiekun.sql w Supabase → SQL Editor.' : 'Nie zapisano: ' + e.message, 'warn'); DB_DIRTY = true; }
