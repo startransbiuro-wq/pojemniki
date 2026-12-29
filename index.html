@@ -973,7 +973,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-29c';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-29d';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -1839,7 +1839,10 @@ const api = {
   async addFuel(x){
     const row = { ...x, created_by: Auth.user.id, created_by_name: Auth.user.display_name };
     try { return await db.insert('fuel_entries', row); }
-    catch(e){ if (/fuel_entries|fuel_tanks/.test(e.message || '')) throw new Error('Baza nie zna jeszcze modułu „Paliwo”. Uruchom plik supabase/migracja-opiekun.sql w Supabase → SQL Editor.'); throw e; }
+    catch(e){ if (/meter_before|meter_after/.test(e.message || '')) {   // baza bez kolumn liczników — zapisz tankowanie bez nich, żeby nie blokować pracy
+        const { meter_before, meter_after, ...rest } = row; const r = await db.insert('fuel_entries', rest);
+        setTimeout(() => toast('Zapisano tankowanie, ale BEZ liczników zbiornika — baza ich jeszcze nie zna. Administrator: uruchom migracja-paliwo-liczniki.sql w Supabase.', 'warn'), 400); return r; }
+      if (/fuel_entries|fuel_tanks/.test(e.message || '')) throw new Error('Baza nie zna jeszcze modułu „Paliwo”. Uruchom plik supabase/migracja-opiekun.sql w Supabase → SQL Editor.'); throw e; }
   },
   async vehicleFor(reg, name){
     const r = normReg(reg), v = (await db.list('vehicles', { eq: { reg: r } }))[0];   // prosto z bazy — bez dublowania pojazdów
@@ -5549,7 +5552,7 @@ async function pgFuel(){
       ${list.slice(0, lim).map(e => { const v = veh(e.vehicle_id), sign = e.kind === 'dostawa' ? '+' : e.kind === 'stan' ? '=' : '−';
         const val = e.total != null ? +e.total : (e.kind === 'wewnetrzne' && F.avgPrice ? e.liters * F.avgPrice : null);
         return `<tr><td class="small">${fmtDT(e.at)}</td><td><span class="pill ${FKIND[e.kind][1]}">${FKIND[e.kind][0]}</span></td><td class="small">${esc(tankName(e.tank_id))}</td>
-          <td class="num"><b style="color:${e.kind === 'dostawa' ? 'var(--green)' : e.kind === 'stan' ? 'inherit' : 'var(--red)'}">${sign} ${fL(e.liters)}</b></td>
+          <td class="num"><b style="color:${e.kind === 'dostawa' ? 'var(--green)' : e.kind === 'stan' ? 'inherit' : 'var(--red)'}">${sign} ${fL(e.liters)}</b>${fuelMeters(e)}</td>
           <td>${e.kind === 'wewnetrzne' ? `<b>${esc(v ? v.reg : '—')}</b>${v && v.name ? ` <span class="small muted">${esc(v.name)}</span>` : ''}${e.person ? `<div class="small muted">${esc(e.person)}</div>` : ''}`
             : e.kind === 'obce' ? `<b>${esc(e.person || '—')}</b>${e.reg_text ? ` <span class="small muted">${esc(e.reg_text)}</span>` : ''}`
             : e.kind === 'dostawa' ? `<b>${esc(e.supplier || '—')}</b>` : `<span class="small muted">pomiar stanu</span>`}${e.note ? `<div class="small muted">${esc(e.note)}</div>` : ''}</td>
@@ -5583,7 +5586,7 @@ function vehicleDetail(v, inRange, rangeTxt, F, canAdd, admin, tankName){
     <h2 style="margin:0 0 2px">${esc(v.reg)} ${v.name ? `<span class="muted" style="font-weight:400">· ${esc(v.name)}</span>` : ''}</h2>
     <p class="small muted" style="margin:0 0 12px">Historia tankowań · okres: <b>${rangeTxt}</b>${v.start_odometer != null ? ` · przebieg początkowy ${(+v.start_odometer).toLocaleString('pl-PL')} km` : ''}</p>
     ${es.length ? `<div class="tw"><table class="fuel" style="min-width:860px"><thead><tr><th>Data</th><th>Zbiornik</th><th class="num">Zatankowano</th><th class="num">Przebieg</th><th class="num">Przejechano</th><th class="num">Spalanie</th><th>Kierowca</th><th class="num">Wartość</th><th>Wpisał</th>${admin ? '<th></th>' : ''}</tr></thead><tbody>
-      ${es.map(e => `<tr><td class="small">${fmtDT(e.at)}</td><td class="small">${esc(tankName(e.tank_id))}</td><td class="num"><b>${fL(e.liters)}</b></td>
+      ${es.map(e => `<tr><td class="small">${fmtDT(e.at)}</td><td class="small">${esc(tankName(e.tank_id))}</td><td class="num"><b>${fL(e.liters)}</b>${fuelMeters(e)}</td>
         <td class="num">${e.odometer != null ? e.odometer.toLocaleString('pl-PL') + ' km' : '—'}</td><td class="num">${e._km ? e._km.toLocaleString('pl-PL') + ' km' : '<span class="muted small">start</span>'}</td>
         <td class="num">${e._cons != null ? `<b>${e._cons.toFixed(1).replace('.', ',')}</b> l/100` : ''}</td><td class="small">${esc(e.person || '')}</td>
         <td class="num small">${F.avgPrice ? `≈ ${fZl(e.liters * F.avgPrice)}` : ''}</td><td class="small">${esc(e.created_by_name || '')}</td>
@@ -5593,6 +5596,7 @@ function vehicleDetail(v, inRange, rangeTxt, F, canAdd, admin, tankName){
       <td class="num small">${F.avgPrice ? `≈ ${fZl(L * F.avgPrice)}` : ''}</td><td></td>${admin ? '<td></td>' : ''}</tr></tfoot></table></div>`
     : '<div class="panel empty">Brak tankowań tego pojazdu w wybranym okresie.</div>'}`;
 }
+const fuelMeters = e => e.meter_before == null && e.meter_after == null ? '' : `<div class="small muted" style="white-space:nowrap;font-weight:400" title="Licznik zbiornika przed → po">licznik ${e.meter_before != null ? (+e.meter_before).toLocaleString('pl-PL') : '?'} → ${e.meter_after != null ? (+e.meter_after).toLocaleString('pl-PL') : '?'}</div>`;
 function fuelForm(kind, tankId){
   const F = fuelState(), d = S.data;
   const tankSel = `<label class="l">Zbiornik<select name="tank">${F.tanks.map(t => `<option value="${t.id}" ${t.id === tankId ? 'selected' : ''}>${esc(t.name)} — ${fL(F.st[t.id].liters)}</option>`).join('')}</select></label>`;
@@ -5603,20 +5607,27 @@ function fuelForm(kind, tankId){
   const drivers = d.employees.filter(e => hasPos(e, 'kierowca') && e.active).map(fullName);
   const suppliers = [...new Set((d.fuel_entries || []).filter(e => e.kind === 'dostawa' && e.supplier).map(e => e.supplier))];
   const T = { wewnetrzne: 'Tankowanie wewnętrzne', obce: 'Tankowanie obce', dostawa: 'Dostawa paliwa', stan: 'Stan zbiornika (pomiar)' }[kind];
+  // licznik zbiornika przed / po — „przed” podpowiadamy z ostatniego „po” tego zbiornika
+  const lastMeter = {}; for (const e of F.all) if (e.meter_after != null && e.meter_after !== '') lastMeter[e.tank_id] = +e.meter_after;
+  const t0 = tankId || (F.tanks[0] || {}).id, isDel = kind === 'dostawa';
+  const autoL = kind === 'wewnetrzne' || kind === 'obce' ? `oninput="const f=this.form,n=v=>parseFloat(String(v).replace(/\\s/g,'').replace(',','.')),a=n(f.m_before.value),b=n(f.m_after.value);if(isFinite(a)&&isFinite(b)&&b>a&&(!f.liters.value||f.liters.dataset.auto)){f.liters.value=(Math.round((b-a)*100)/100).toString().replace('.',',');f.liters.dataset.auto='1';f.liters.dispatchEvent(new Event('input',{bubbles:true}))}"` : '';
+  const meters = kind === 'stan' ? '' : `<label class="l">Licznik zbiornika ${isDel ? 'przed dostawą' : 'przed tankowaniem'}<input name="m_before" type="text" inputmode="decimal" autocomplete="off" placeholder="np. 12345,6" value="${lastMeter[t0] != null ? String(lastMeter[t0]).replace('.', ',') : ''}" ${autoL}></label>
+      <label class="l">Licznik zbiornika ${isDel ? 'po dostawie' : 'po tankowaniu'}<input name="m_after" type="text" inputmode="decimal" autocomplete="off" placeholder="np. 12405,6" ${autoL}></label>`;
+  const tankSelM = kind === 'stan' ? tankSel : tankSel.replace('<select name="tank">', `<select name="tank" data-lm='${esc(JSON.stringify(lastMeter))}' onchange="const m=JSON.parse(this.dataset.lm||'{}'),f=this.form;if(f.m_before)f.m_before.value=m[this.value]!=null?String(m[this.value]).replace('.',','):''">`);
   if (kind === 'wewnetrzne' && !vehicles.length) { toast('Najpierw dodaj pojazd w zakładce „Pojazdy i spalanie”.', 'warn'); S.ftab = 'pojazdy'; render(); return; }
-  const body = kind === 'wewnetrzne' ? `${tankSel}${date}
+  const body = kind === 'wewnetrzne' ? `${tankSelM}${date}${meters}
       <label class="l">Pojazd *<select name="veh"><option value="">— wybierz —</option>${vehicles.map(v => `<option value="${v.id}">${esc(v.reg)}${v.name ? ' · ' + esc(v.name) : ''}</option>`).join('')}</select></label>
       <label class="l">Przebieg (km) *<input name="odo" type="number" min="0" inputmode="numeric"></label>
       <label class="l">Zatankowano (litry) *<input name="liters" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
       <label class="l">Kierowca<input name="person" list="drvlist" autocomplete="off"><datalist id="drvlist">${drivers.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
 `
-    : kind === 'obce' ? `${tankSel}${date}
+    : kind === 'obce' ? `${tankSelM}${date}${meters}
       <label class="l">Kto tankował *<input name="person" placeholder="imię i nazwisko / firma"></label>
       <label class="l">Numer rejestracyjny<input name="reg" placeholder="opcjonalnie" style="text-transform:uppercase"></label>
       <label class="l">Litry *<input name="liters" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" ${calc}></label>
       <label class="l">Cena za litr (zł) *<input name="price" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" ${calc}></label>
       <label class="l">Do zapłaty (zł)<input name="total" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>`
-    : kind === 'dostawa' ? `${tankSel}${date}
+    : kind === 'dostawa' ? `${tankSelM}${date}${meters}
       <label class="l">Dostawca *<input name="supplier" list="suplist" autocomplete="off"><datalist id="suplist">${suppliers.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
       <label class="l">Łącznie litrów *<input name="liters" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" ${calc}></label>
       <label class="l">Cena za litr (zł) *<input name="price" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" ${calc}></label>
@@ -5628,6 +5639,12 @@ function fuelForm(kind, tankId){
       const liters = fnum(x.liters), st = F.st[x.tank];
       if (!(liters > 0) && !(kind === 'stan' && liters === 0)) throw new Error('Wpisz liczbę litrów.');
       const row = { tank_id: x.tank, kind, liters, at: x.date === nowVal ? new Date().toISOString() : dateFromInput(x.date), note: x.note || null };   // data niezmieniona = dokładnie teraz
+      if (kind !== 'stan') {
+        const mb = String(x.m_before || '').trim() === '' ? null : fnum(String(x.m_before).replace(/\s/g, '')), ma = String(x.m_after || '').trim() === '' ? null : fnum(String(x.m_after).replace(/\s/g, ''));
+        if ((mb != null && !(mb >= 0)) || (ma != null && !(ma >= 0))) throw new Error('Licznik zbiornika musi być liczbą.');
+        if (mb != null && ma != null && ma < mb) throw new Error('Licznik „po” nie może być mniejszy niż licznik „przed”.');
+        if (mb != null || ma != null) Object.assign(row, { meter_before: mb, meter_after: ma });
+      }
       if (kind === 'wewnetrzne') {
         const v = (d.vehicles || []).find(y => y.id === x.veh); if (!v) throw new Error('Wybierz pojazd z listy (nowy dodasz w zakładce „Pojazdy i spalanie”).');
         const odo = parseInt(x.odo, 10); if (!(odo >= 0)) throw new Error('Wpisz przebieg.');
