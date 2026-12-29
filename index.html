@@ -970,7 +970,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-29a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-29b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -1127,8 +1127,8 @@ const SyncCache = (() => {
   return {
     async load(uid){ try { const c = await Promise.race([tx('readonly', st => st.get('office')), new Promise(r => setTimeout(() => r(null), 2000))]);
       return c && c.ver === VER && c.uid === uid && c.since && Date.now() - c.savedAt < MAX_AGE ? c : null; } catch(e){ return null; } },
-    saveSoon(){ if (!timer) timer = setTimeout(save, 120000); },
-    saveNow: save,
+    saveSoon(){},   // wyłączone — patrz api.all
+    saveNow(){},
     clear(){ clearTimeout(timer); timer = null; return tx('readwrite', st => st.delete('office')).catch(() => {}); }
   };
 })();
@@ -1659,8 +1659,8 @@ const api = {
     if (db.kind !== 'supabase') return api.allFull();
     const now = Date.now(), Y = SYNC;
     if (Y.data && !DB_DIRTY && now - Y.at < 1500) return Y.data;          // kilka renderów pod rząd — bez nowych zapytań
-    if (Y.data && NAV_FAST && now - OWN_WRITE_AT > 4000) { NAV_FAST = false; if (DB_DIRTY || now - Y.at > 3000) setTimeout(bgSync, 0); return Y.data; }   // zmiana zakładki — od razu
-    if (!Y.data && !Y.triedCache && Auth.user) {   // po odświeżeniu: dane z pamięci przeglądarki + same zmiany z bazy
+    if (false && Y.data && NAV_FAST && now - OWN_WRITE_AT > 4000) { NAV_FAST = false; if (DB_DIRTY || now - Y.at > 3000) setTimeout(bgSync, 0); return Y.data; }   // zmiana zakładki — od razu
+    if (false && !Y.data && !Y.triedCache && Auth.user) {   // WYŁĄCZONE 29.12: po odświeżeniu strony zawsze pełne, świeże dane z bazy
       Y.triedCache = true;
       const c = await SyncCache.load(Auth.user.id);
       if (c) { Y.maps = Object.fromEntries(SYNC_TABLES.map(t => [t, new Map((c.data[t] || []).map(r => [r.id, r]))])); Y.data = c.data; Y.since = c.since; Y.inc = true; Y.at = 0; }
@@ -1685,7 +1685,7 @@ const api = {
         const anyChange = SYNC_TABLES.some(t => (ch[t] || []).length) || (ch.deleted || []).length;
         if (empChanged && can('linki')) await api._links(Y.maps.employees);
         Y.since = ch.now; Y.at = Date.now();
-        if (anyChange || wasDirty) {   // bez zmian — te same dane (bez przebudowy co 20 s)
+        if (true) {   // zawsze świeża kopia (jak przed 28.12)
           Y.data = Object.fromEntries(SYNC_TABLES.map(t => [t, [...Y.maps[t].values()]]));
           // wpisy „Ile mamy / Dostawy / Rozbiór” w toku zapisu: dodane (jeszcze bez id z bazy) zostają, wyczyszczone nie wracają
           for (const [k, row] of PENDING_ROWS) { if (!k.startsWith('day_stock:')) continue; const [dd, pp] = k.slice(10).split('|');
@@ -4061,7 +4061,7 @@ async function stockPut(date, pid, row, field, v, p, me){
   if (db.kind === 'supabase') {
     const { data, error } = await db.client.from('day_stock').upsert(rec, { onConflict: 'delivery_date,product_id' }).select().single();
     if (error) throw new Error(error.message);
-    OWN_WRITE_AT = Date.now();
+    OWN_WRITE_AT = Date.now(); DB_DIRTY = true;
     if (data && data.id) {   // potwierdzona wersja z bazy — od razu do pamięci synchronizacji
       const keep = row[field]; Object.assign(row, data); row[field] = keep;
       if (SYNC.maps && SYNC.maps.day_stock) { for (const [id, x] of SYNC.maps.day_stock) if (x !== row && x.delivery_date === date && x.product_id === pid) SYNC.maps.day_stock.delete(id); SYNC.maps.day_stock.set(row.id, row); }
@@ -4073,7 +4073,7 @@ async function stockPut(date, pid, row, field, v, p, me){
 }
 async function stockDel(date, pid, row){
   if (db.kind === 'supabase') { const { error } = await db.client.from('day_stock').delete().eq('delivery_date', date).eq('product_id', pid); if (error) throw new Error(error.message);
-    OWN_WRITE_AT = Date.now(); if (SYNC.maps && SYNC.maps.day_stock) for (const [id, x] of SYNC.maps.day_stock) if (x.delivery_date === date && x.product_id === pid) SYNC.maps.day_stock.delete(id); return; }
+    OWN_WRITE_AT = Date.now(); DB_DIRTY = true; if (SYNC.maps && SYNC.maps.day_stock) for (const [id, x] of SYNC.maps.day_stock) if (x.delivery_date === date && x.product_id === pid) SYNC.maps.day_stock.delete(id); return; }
   for (const x of await db.list('day_stock', { eq: { delivery_date: date, product_id: pid } })) await db.remove('day_stock', x.id);
 }
 function stockErr(e){ toast(/day_stock|delivery|qty|cutting/.test(e.message || '') ? 'Baza nie zna jeszcze kolumn „Ile mamy” / „Dostawy” / „Rozbiór”. Uruchom plik supabase/migracja-opiekun.sql w Supabase → SQL Editor.' : 'Nie zapisano: ' + e.message, 'warn'); DB_DIRTY = true; }
@@ -8728,7 +8728,8 @@ async function boot(){
     const every = pg === 'k' ? (waiting ? 1 : 12) : pg === 'm' ? 2 : db.kind === 'supabase' ? (pg === 'moj' && waiting ? 1 : 4) : 0;
     if (every && tick % every === 0) scheduleRender();
   }, 5000);
-  window.addEventListener('hashchange', () => { S.draft = {}; closeModal(); window.scrollTo(0, 0); NAV_FAST = true; render(); });
+  try { SyncCache.clear(); } catch(e){}   // stare kopie danych z przeglądarki — już nieużywane
+  window.addEventListener('hashchange', () => { S.draft = {}; closeModal(); window.scrollTo(0, 0); render(); });
   render();
 }
 boot().catch(e => { $('#app').innerHTML = `<div class="drv"><h1>Nie udało się uruchomić</h1><p class="sub">${esc(e.message)}</p></div>`; });
