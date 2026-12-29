@@ -826,6 +826,9 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
 
 /* tabele jako karty na telefonie (budowane przez mobCards) */
 .mcl{display:none}
+.side .brand{flex-wrap:wrap}
+.appver{flex:0 0 100%;font-size:11px;color:var(--muted);text-align:left;margin-top:4px;padding-left:2px;letter-spacing:.02em;white-space:nowrap}
+:root.navmin .appver{display:none}
 .shf-chips{display:contents}
 @media (max-width:760px){
   .tw.mc{background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -970,7 +973,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-29b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-29c';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -2622,7 +2625,7 @@ async function render(){
       <button class="navexp" data-act="nav-max" title="Rozwiń menu" aria-label="Rozwiń menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5 12 8l-4.5 4.5M3 3.5 7.5 8 3 12.5"/></svg></button>
       <aside class="side">
         <button class="navcol" data-act="nav-min" title="Zwiń / rozwiń menu" aria-label="Zwiń / rozwiń menu"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
-        <div class="brand"><img src="${LOGO}" alt="Star Drób" class="logo"></div>
+        <div class="brand"><img src="${LOGO}" alt="Star Drób" class="logo"><div class="appver" title="Wersja programu">wersja ${APP_VERSION}</div></div>
         <nav class="nav">${nav.map(([k, l]) => `<a href="#/${k}" class="${k === active ? 'on' : ''}" title="${esc(l)}"><i class="ti ti-${NAV_ICON[k] || 'point'}"></i><span class="nl">${l}</span>${k === 'pojemniki' && pending && can('magazyn') ? `<span class="badge">${pending}</span>` : ''}</a>`).join('')}</nav>
         <div class="foot"><div class="me"><b>${esc(Auth.user.display_name)}</b><span>${esc(roleName(Auth.user.permissions))}</span></div>
           <div class="row" style="gap:4px"><button class="btn sm" data-act="my-pass">Zmień hasło</button><button class="btn sm" data-act="logout" title="Wyloguj"><i class="ti ti-logout"></i><span class="nl"> Wyloguj</span></button></div>
