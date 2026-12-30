@@ -973,7 +973,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-29d';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-30a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -4921,9 +4921,13 @@ function finItemsTable(items, currency){
         <td class="num">${it.price_net !== '' && it.price_net != null ? (+it.price_net).toFixed(2) : '–'}</td><td class="num">${n.toFixed(2)}</td><td>${isNaN(r) ? esc(it.vat_rate || '–') : r + '%'}</td><td class="num"><b>${gr.toFixed(2)} ${cur}</b></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 const finDmy = d => String(d || '').split('-').reverse().join('.');
+// faktury od zdefiniowanych dostawców towaru (Faktury wspólne → „Dostawca towaru”) — osobna zakładka „Towar – dostawcy”
+function finSupKeys(){ return new Set((typeof DEL !== 'undefined' && DEL.sup || []).filter(x => x.active !== false).map(x => x.supplier_key)); }
+const finIsSup = (c, keys) => { const k = finDigits(c.seller_nip) || finNormSeller(c.seller); return !!k && keys.has(k); };
 function finMonthCosts(){
-  const F = FIN.f, tab = FIN.tab;
-  return FIN.costs.filter(c => tab === 'realne' ? (c.type || 'realne') === 'realne' : (c.type === 'księgowe' || (c.also_accountant && (c.type || 'realne') === 'realne')))
+  const F = FIN.f, tab = FIN.tab, keys = finSupKeys();
+  return FIN.costs.filter(c => tab === 'towar' ? finIsSup(c, keys) : !finIsSup(c, keys))
+    .filter(c => tab === 'towar' ? true : tab === 'realne' ? (c.type || 'realne') === 'realne' : (c.type === 'księgowe' || (c.also_accountant && (c.type || 'realne') === 'realne')))
     .filter(c => {
       if (FIN.payDay) { if (c.due_date !== FIN.payDay || c.paid) return false; } else if (!(c.date || '').startsWith(FIN.month)) return false;
       if (F.paid === 'paid' && !c.paid) return false; if (F.paid === 'unpaid' && c.paid) return false;
@@ -4943,6 +4947,8 @@ async function pgFinance(){
     catch(e){ return `<div class="head"><div><h1>Finanse</h1></div></div><div class="panel"><p><b>Nie udało się wczytać danych.</b> ${esc(e.message)}</p><p class="small muted">Jeśli to pierwsze uruchomienie, uruchom w Supabase → SQL Editor plik migracja-finanse.sql.</p></div>`; }
   }
   try { if (!SH.list) await shLoad(); await shSync(); } catch(e){}
+  try { if (!DEL.sup) await delLoadBase(); } catch(e){}   // dostawcy towaru — do zakładki „Towar – dostawcy”
+  if (FIN.tab === 'towar' && !finSupKeys().size) FIN.tab = 'realne';
   { // faktury z KSeF (mają nr KSeF albo pobrano je automatycznie) same dostają znacznik „KSeF”; ręczny wybór (ksef_manual) ma pierwszeństwo
     const shK = new Map((SH.list || []).filter(x => x.ksef_auto || x.ksef_number || x.ksef).map(x => [x._id, x]));   // zlinkowana faktura wspólna z KSeF też oznacza koszt
     const need = FIN.costs.filter(c => !c.ksef && !c.ksef_manual && (c.ksef_number || c.ksef_auto || (c.shared_id && shK.has(c.shared_id))));
@@ -4964,7 +4970,7 @@ async function pgFinance(){
       <td class="num" style="white-space:nowrap">${c.amount_net !== '' && c.amount_net != null ? fMoney(c.amount_net, c.currency) : '–'}</td>
       <td class="num" style="white-space:nowrap"><b>${fMoney(c.amount_gross, c.currency)}</b></td>
       <td>${pill(c.paid, tab === 'księgowe' ? '✓ Rozliczony' : '✓ Zapłacony', tab === 'księgowe' ? '✗ Nierozliczony' : '✗ Niezapłacony', 'fin-paid', c.id).replace('p-grey', c.paid ? 'p-grey' : 'p-red')}${c.paid && c.paid_date ? `<div class="small muted" style="font-size:10px;margin-top:2px;white-space:nowrap">${esc(finDmy(c.paid_date))}</div>` : ''}</td>
-      <td style="white-space:nowrap">${tab === 'realne' ? `${pill(c.also_accountant, '✓ Księgowy', '– Księgowy', 'fin-acc', c.id)} <button class="pill p-blue" style="border:0;cursor:pointer" data-act="fin-only-acc" data-id="${c.id}" title="Przenieś tylko do kosztów księgowych">→ Tylko księgowy</button>` : c.also_accountant ? '<span class="pill p-blue">z realnych</span>' : ''}</td>
+      <td style="white-space:nowrap">${tab !== 'księgowe' ? `${pill(c.also_accountant, '✓ Księgowy', '– Księgowy', 'fin-acc', c.id)} <button class="pill p-blue" style="border:0;cursor:pointer" data-act="fin-only-acc" data-id="${c.id}" title="Przenieś tylko do kosztów księgowych">→ Tylko księgowy</button>` : c.also_accountant ? '<span class="pill p-blue">z realnych</span>' : ''}</td>
       <td>${c.doc_path || c.doc_file ? `<button class="btn sm ghost" data-act="fin-doc" data-id="${c.id}" title="Podgląd dokumentu">📄</button>` : '<span class="muted small">–</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sm" data-act="fin-edit" data-id="${c.id}" title="Edytuj">✎</button> <button class="btn sm ghost" data-act="fin-del" data-id="${c.id}" title="Usuń">🗑</button></td></tr>
       ${open ? `<tr><td colspan="10" style="background:var(--panel2);padding:8px 14px 12px 34px">
@@ -4986,7 +4992,7 @@ async function pgFinance(){
       <button class="btn ghost" data-act="fin-eur" title="Kurs EUR do przeliczania sum">€ ${er ? er.toFixed(4) : 'kurs'}</button>
     </div></div>
   <div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-    <div class="row" style="gap:6px">${[['realne', 'Koszty realne'], ['księgowe', 'Koszty do księgowego']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="fin-tab" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="row" style="gap:6px">${[['realne', 'Koszty realne'], ['księgowe', 'Koszty do księgowego'], ...(finSupKeys().size ? [['towar', 'Towar – dostawcy']] : [])].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="fin-tab" data-k="${k}">${l}</button>`).join('')}</div>
     <div class="mp">
       <div class="mp-bar">
         <button class="btn" data-act="fin-mon" data-d="-1" aria-label="Poprzedni miesiąc">‹</button>
@@ -5011,7 +5017,7 @@ async function pgFinance(){
   ${payBanner('fin', FIN.payDay, list.length, (() => { const m = {}; list.forEach(c => { const k = c.currency || 'PLN'; m[k] = (m[k] || 0) + (+c.amount_gross || 0); }); return Object.entries(m).map(([k, v]) => fMoney(v, k)).join(' + '); })())}
   ${list.length ? `<div class="tw"><table><thead><tr>${['', 'Data', 'Sprzedawca', 'Nr faktury', 'Netto', 'Brutto', tab === 'księgowe' ? 'Rozliczenie' : 'Płatność', 'Księgowy', 'Plik', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td colspan="4"><b>Razem</b> · ${list.length} ${plPL(list.length, 'pozycja', 'pozycje', 'pozycji')}</td><td class="num" style="white-space:nowrap"><b>${total(net)}</b></td><td class="num" style="white-space:nowrap"><b>${total(gross)}</b></td><td colspan="4"></td></tr></tfoot></table></div>`
-    : `<div class="panel muted" style="text-align:center">Brak kosztów w tym miesiącu — ${tab === 'realne' ? 'koszty realne' : 'koszty do księgowego'}.</div>`}</div></div>`;
+    : `<div class="panel muted" style="text-align:center">Brak kosztów w tym miesiącu — ${tab === 'realne' ? 'koszty realne' : tab === 'towar' ? 'faktury od dostawców towaru' : 'koszty do księgowego'}.</div>`}</div></div>`;
 }
 // ---- formularz jednego kosztu ----
 function finCostForm(c){
