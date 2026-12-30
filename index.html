@@ -5183,11 +5183,17 @@ const SH_OWN = { transport: 'Transport', obrot: 'DRÓB' };
 const SH = { showSup: prefs.get('shSup') === '1', list: null, err: '', msg: '', month: null, fOwner: '', fPaid: '', q: '', made: new Set(), pushed: new Set(), open: new Set(), syncing: false, timer: null, payDay: '', ks: null, ksBusy: false, ksMsg: '', ksStop: false, ksAutoAt: 0 };
 const shWho = () => (Auth.user && Auth.user.display_name) || '';
 const shClean = o => { const c = { ...o }; delete c._id; delete c._at; return c; };
-async function shGet(){
-  const r = await fetch(SH_URL + '/rest/v1/shared_invoices?select=id,data,created_at&order=created_at.asc&limit=5000', { headers: SH_H, cache: 'no-store' });
-  if (r.status === 404) throw new Error('Brak tabeli shared_invoices w bazie STAR-TRANS — trzeba uruchomić plik wspolne_faktury.sql w Supabase (SQL Editor).');
-  if (!r.ok) throw new Error('Błąd połączenia z bazą STAR-TRANS (HTTP ' + r.status + ').');
-  return (await r.json()).map(x => ({ ...x.data, _id: x.id, _at: x.created_at }));
+async function shGet(){   // PostgREST zwraca max ~1000 wierszy na zapytanie — pobieramy stronami, żeby nie gubić nowszych faktur
+  const all = [];
+  for (let off = 0, guard = 0; guard < 40; guard++) {
+    const r = await fetch(SH_URL + '/rest/v1/shared_invoices?select=id,data,created_at&order=created_at.asc,id.asc&limit=1000&offset=' + off, { headers: SH_H, cache: 'no-store' });
+    if (r.status === 404) throw new Error('Brak tabeli shared_invoices w bazie STAR-TRANS — trzeba uruchomić plik wspolne_faktury.sql w Supabase (SQL Editor).');
+    if (!r.ok) throw new Error('Błąd połączenia z bazą STAR-TRANS (HTTP ' + r.status + ').');
+    const rows = await r.json();
+    if (!rows.length) break;
+    all.push(...rows); off += rows.length;
+  }
+  return all.map(x => ({ ...x.data, _id: x.id, _at: x.created_at }));
 }
 async function shInsert(rows){
   const r = await fetch(SH_URL + '/rest/v1/shared_invoices', { method: 'POST', headers: { ...SH_H, Prefer: 'return=minimal' }, body: JSON.stringify(rows.map(d => ({ data: shClean(d) }))) });
