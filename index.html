@@ -973,7 +973,7 @@ html.gl #modal .md label.l{font-size:11px;font-weight:600;color:#5B6876}
    Po założeniu projektu w Supabase zmień backend na 'supabase'
    i uzupełnij adres oraz klucz "anon" (Project Settings → API).
    ===================================================================== */
-const APP_VERSION = '2026-12-30a';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
+const APP_VERSION = '2026-12-30b';   // zmieniaj przy każdej nowej wersji — widać ją na ekranach kierowcy i magazyniera
 const CONFIG = {
   backend: 'supabase',
   supabaseUrl: 'https://ynzgrlqqvegsttkmqwbi.supabase.co',
@@ -4929,7 +4929,7 @@ function finMonthCosts(){
   return FIN.costs.filter(c => tab === 'towar' ? finIsSup(c, keys) : !finIsSup(c, keys))
     .filter(c => tab === 'towar' ? true : tab === 'realne' ? (c.type || 'realne') === 'realne' : (c.type === 'księgowe' || (c.also_accountant && (c.type || 'realne') === 'realne')))
     .filter(c => {
-      if (FIN.payDay) { if (c.due_date !== FIN.payDay || c.paid) return false; } else if (!(c.date || '').startsWith(FIN.month)) return false;
+      if (FIN.payDay) { if (!c.due_date || c.due_date > FIN.payDay || c.paid) return false; }   // termin tego dnia + zaległe (wcześniejsze, niezapłacone) else if (!(c.date || '').startsWith(FIN.month)) return false;
       if (F.paid === 'paid' && !c.paid) return false; if (F.paid === 'unpaid' && c.paid) return false;
       if (F.ksef === 'yes' && !c.ksef) return false; if (F.ksef === 'no' && c.ksef) return false;
       if (F.cat && c.category !== F.cat) return false;
@@ -5318,7 +5318,7 @@ async function pgShared(){
     if (!SH.ksBusy && SH.ks && !SH.ks.missing && SH.ks.at && Date.now() - Date.parse(SH.ks.at) > 60 * 60e3 && Date.now() - SH.ksAutoAt > 10 * 60e3) { SH.ksAutoAt = Date.now(); ksSync(false); }   // karta otwarta dłużej: co godzinę
     await shLoad(); try { if (DEL.sup) await delIngest(SH.list); } catch(e){} await shSync(); render();
   }, 15000);
-  const live = (SH.list || []).filter(s => !s.deleted), inMonth = SH.payDay ? live.filter(s => s.due_date === SH.payDay && !s.paid && !s.struck) : live.filter(s => (s.date || '').startsWith(SH.month));
+  const live = (SH.list || []).filter(s => !s.deleted), inMonth = SH.payDay ? live.filter(s => s.due_date && s.due_date <= SH.payDay && !s.paid && !s.struck) : live.filter(s => (s.date || '').startsWith(SH.month));
   const cnt = { all: inMonth.length, none: inMonth.filter(s => !s.owner).length, transport: inMonth.filter(s => s.owner === 'transport').length, obrot: inMonth.filter(s => s.owner === 'obrot').length };
   const rows = inMonth.filter(s => {
     if (SH.fOwner === 'none' && s.owner) return false; if (SH.fOwner && SH.fOwner !== 'none' && s.owner !== SH.fOwner) return false;
@@ -5362,7 +5362,7 @@ async function pgShared(){
       <tfoot><tr data-testid="sh-sum"><td colspan="3"><b>Razem: ${sums.n} ${sums.n === 1 ? 'faktura' : 'faktur'}</b>${sums.skipped ? ` <span class="muted small">(pominięto skreślone: ${sums.skipped})</span>` : ''}</td>
         <td class="num" style="white-space:nowrap" data-testid="sh-sum-net"><b>${Object.entries(sums.m).map(([c, o]) => `<div>${shMoney(o.net)} ${c === 'PLN' ? 'zł' : esc(c)}</div>`).join('')}</b></td>
         <td class="num" style="white-space:nowrap" data-testid="sh-sum-gross"><b>${Object.entries(sums.m).map(([c, o]) => `<div>${shMoney(o.gross)} ${c === 'PLN' ? 'zł' : esc(c)}</div>`).join('')}</b></td><td colspan="4"></td></tr></tfoot></table></div>`
-      : `<div class="panel muted" style="text-align:center">${inMonth.length ? 'Brak faktur dla wybranych filtrów.' : (SH.payDay ? 'Brak niezapłaconych faktur z terminem płatności ' + payDmy(SH.payDay) + '.' : 'Brak faktur w tym miesiącu. Wgraj pliki z Skanie.')}</div>`}
+      : `<div class="panel muted" style="text-align:center">${inMonth.length ? 'Brak faktur dla wybranych filtrów.' : (SH.payDay ? 'Brak niezapłaconych faktur z terminem płatności do ' + payDmy(SH.payDay) + ' włącznie.' : 'Brak faktur w tym miesiącu. Wgraj pliki z Skanie.')}</div>`}
     <p class="fx-note">Status zapłaty ustawiasz w swoim pulpicie (Finanse → Koszty). Tutaj jest tylko podgląd.</p></div></div>`;
 }
 async function shImport(input){
@@ -5438,7 +5438,7 @@ function payPicker(kind, value){
 }
 function payBanner(kind, value, count, sums){
   if (!value) return '';
-  return `<div class="fx-card" data-testid="${kind}-pay-banner" style="border-color:#0E7C66;background:rgba(14,124,102,.08);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;padding:8px 12px">💳 <span>Do zapłacenia w dniu <b>${payDmy(value)}</b>: <b>${count}</b> ${count === 1 ? 'faktura' : 'faktur'}${sums ? ' · suma brutto ' + sums : ''} <span class="muted">(niezapłacone, z wszystkich miesięcy)</span></span><button class="btn sm" data-act="pay-clear" data-k="${kind}" style="margin-left:auto">Pokaż wszystkie</button></div>`;
+  return `<div class="fx-card" data-testid="${kind}-pay-banner" style="border-color:#0E7C66;background:rgba(14,124,102,.08);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;padding:8px 12px">💳 <span>Do zapłacenia do <b>${payDmy(value)}</b> włącznie: <b>${count}</b> ${plPL(count, 'faktura', 'faktury', 'faktur')}${sums ? ' · suma brutto ' + sums : ''} <span class="muted">(niezapłacone z terminem do tego dnia — także zaległe z wcześniejszym terminem, ze wszystkich miesięcy)</span></span><button class="btn sm" data-act="pay-clear" data-k="${kind}" style="margin-left:auto">Pokaż wszystkie</button></div>`;
 }
 const PAY_ACTS = {
   'pay-toggle'(el){ if (PAYUI.open === el.dataset.k) { PAYUI.open = null; } else { const r = el.getBoundingClientRect(); PAYUI.open = el.dataset.k; PAYUI.top = Math.round(r.bottom + 4); PAYUI.right = Math.max(8, Math.round(window.innerWidth - r.right)); } payPopRender(); S.keepScroll = true; render(); },
